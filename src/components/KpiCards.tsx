@@ -1,4 +1,5 @@
 import { formatNumber, formatPercent } from "../lib/format";
+import { TermInfo } from "./TermInfo";
 import type { OperatorCount } from "../lib/stats";
 
 interface KpiCardsProps {
@@ -33,7 +34,10 @@ export function KpiCards({
         <p className="mt-1 text-xs text-muted">Brønner som påviste et nytt funn</p>
       </article>
       <article className="rounded-2xl border border-line bg-white px-4 py-3">
-        <p className="text-sm text-muted">Funnrate</p>
+        <div className="text-sm text-muted">
+          Funnrate
+          <TermInfo term="Funnrate" label="funnrate" />
+        </div>
         <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">
           {total === 0 ? "–" : formatPercent(rate)}
         </p>

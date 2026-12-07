@@ -1,22 +1,25 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Filters } from "./Filters";
 import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
 import { DiscoveryTimeline } from "./DiscoveryTimeline";
+import { MethodLink } from "./MethodNotes";
+import { TermInfo } from "./TermInfo";
 import type { AreaId } from "../lib/areas";
 import {
   SIZE_MEASURES,
   measureOf,
   type SizeMeasure,
 } from "../lib/discoveries";
-import { formatNumber, formatShortDate, formatVolume } from "../lib/format";
+import { formatNumber, formatVolume } from "../lib/format";
 import type { DiscoveryFile, SizeUnit } from "../types";
 
 interface DiscoveryPanelProps {
   file: DiscoveryFile;
+  onOpenAbout: (anchor: "tall-bronner" | "tall-funn") => void;
 }
 
-export function DiscoveryPanel({ file }: DiscoveryPanelProps) {
+export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
   const bounds = useMemo(() => yearBounds(file.discoveries), [file]);
   const [years, setYears] = useState<[number, number]>([bounds.min, bounds.max]);
   const [area, setArea] = useState<AreaId>("alle");
@@ -102,9 +105,19 @@ export function DiscoveryPanel({ file }: DiscoveryPanelProps) {
             hint="Felt én gang, ellers eget anslag"
           />
           <Kpi
-            label="Sum o.e."
+            label={
+              <>
+                Sum o.e.
+                <TermInfo term="Oljeekvivalenter (o.e.)" label="o.e." />
+              </>
+            }
             value={formatVolume(sumOe)}
-            hint="mill Sm³ o.e., opprinnelig utvinnbart"
+            hint={
+              <>
+                mill Sm³ o.e., opprinnelig utvinnbart
+                <TermInfo term="Opprinnelig utvinnbart" label="opprinnelig utvinnbart" />
+              </>
+            }
           />
           <Kpi
             label="Største"
@@ -119,6 +132,7 @@ export function DiscoveryPanel({ file }: DiscoveryPanelProps) {
             compact
           />
         </section>
+        <MethodLink anchor="tall-funn" onOpen={onOpenAbout} />
         <DiscoveryMap
           rows={ranked}
           measure={measure}
@@ -138,7 +152,6 @@ export function DiscoveryPanel({ file }: DiscoveryPanelProps) {
             onSelect={setSelectedId}
           />
         </div>
-        <About asOf={file.reservesAsOf} />
       </main>
     </>
   );
@@ -150,14 +163,14 @@ function Kpi({
   hint,
   compact = false,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
-  hint: string;
+  hint: ReactNode;
   compact?: boolean;
 }) {
   return (
     <article className="rounded-2xl border border-line bg-white px-4 py-3">
-      <p className="text-sm text-muted">{label}</p>
+      <div className="text-sm text-muted">{label}</div>
       <p
         className={`mt-1 font-semibold text-ink ${
           compact ? "line-clamp-2 text-xl leading-snug" : "text-3xl tabular-nums"
@@ -165,35 +178,8 @@ function Kpi({
       >
         {value}
       </p>
-      <p className="mt-1 text-xs text-muted">{hint}</p>
+      <div className="mt-1 text-xs text-muted">{hint}</div>
     </article>
-  );
-}
-
-function About({ asOf }: { asOf: string }) {
-  return (
-    <details className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-muted">
-      <summary className="cursor-pointer font-medium text-ink">Slik er tallene regnet</summary>
-      <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
-        <li>
-          Størrelse er opprinnelig utvinnbare ressurser, inkludert det som er produsert. Tallene er
-          Sokkeldirektoratets anslag per {formatShortDate(asOf)}.
-        </li>
-        <li>
-          Utbygde funn vises med hele feltets volum, regnet én gang. Flere funn kan inngå i samme
-          felt. Oseberg har 13.
-        </li>
-        <li>
-          Funn som ikke er bygget ut, er anslag med usikkerhet, i ressursklasse 4–7. Heltrukken
-          kant på kartet er et felt. Stiplet kant er et funn som ikke er bygget ut.
-        </li>
-        <li>
-          Oljeekvivalenter: 1000 Sm³ gass = 1 Sm³ o.e., og 1 tonn NGL = 1,9 Sm³ o.e. Olje og
-          kondensat er 1 Sm³ = 1 Sm³ o.e. Gass i figuren er milliarder Sm³, og det tallet er likt
-          millioner Sm³ o.e.
-        </li>
-      </ul>
-    </details>
   );
 }
 

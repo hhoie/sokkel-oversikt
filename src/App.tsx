@@ -1,76 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
+import { AboutPage } from "./components/AboutPage";
 import { DiscoveryPanel } from "./components/DiscoveryPanel";
 import { Filters } from "./components/Filters";
 import { KpiCards } from "./components/KpiCards";
+import { MethodLink } from "./components/MethodNotes";
 import { WellCharts } from "./components/WellCharts";
 import { WellMap } from "./components/WellMap";
 import { operatorName, type OperatorNaming } from "./data/operator-groups";
 import type { AreaId } from "./lib/areas";
-import { formatNumber, formatPercent, formatUpdated } from "./lib/format";
+import { formatNumber, formatUpdated } from "./lib/format";
 import { summarize, topOperators, wellsPerYear } from "./lib/stats";
 import { groupWells, type Well } from "./lib/wells";
 import type { DiscoveryFile, WellFile } from "./types";
 
-function About({ wells }: { wells: Well[] }) {
-  const wellbores = wells.reduce((sum, well) => sum + well.tracks.length, 0);
-  const discoveries = wells.filter((well) => well.discovery).length;
-  const discoveryTracks = wells.reduce(
-    (sum, well) => sum + well.tracks.filter((track) => track.discovery).length,
-    0,
-  );
-  const severalFinds = wells.filter(
-    (well) => well.tracks.filter((track) => track.discovery).length > 1,
-  ).length;
-  const wellRate = wells.length === 0 ? 0 : discoveries / wells.length;
-  const trackRate = wellbores === 0 ? 0 : discoveryTracks / wellbores;
-
-  return (
-    <details className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-muted">
-      <summary className="cursor-pointer font-medium text-ink">Slik er tallene regnet</summary>
-      <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
-        <li>
-          En brønn kan ha flere brønnbaner, som sidesteg og gjenåpninger. Appen teller brønner.
-          Med er letebrønnbaner med borestart fra 1966. Brønnbaner som aldri ble boret, er holdt
-          utenfor.
-        </li>
-        <li>
-          Et funn er en brønn der minst én brønnbane har Funnbrønnbane = YES. Det betyr at
-          brønnbanen påviste et nytt funn. En avgrensningsbrønnbane kan inneholde olje uten å
-          telle som nytt funn. Funnrate er funn delt på brønner. For alle letebrønner fra 1966 er
-          den {formatPercent(wellRate)} per brønn, mot {formatPercent(trackRate)} per brønnbane.
-          Raten er høyere per brønn fordi sidesteg og gjenåpninger sjelden er nye funn, og de lå i
-          nevneren da hver brønnbane ble telt.
-        </li>
-        <li>
-          {formatNumber(severalFinds)} brønner er knyttet til mer enn ett funn, men telles som én
-          funnbrønn.
-        </li>
-        <li>
-          Fargen viser hva brønnen fant: innholdet på den første brønnbanen som gjorde et funn.
-          Fant brønnen ingenting, brukes hovedbanen. År og operatør er fra da brønnen ble boret.
-          Fargene er olje, gass (også kondensat), olje/gass, spor, tørr (tørr eller vann) og ikke
-          rapportert.
-        </li>
-        <li>
-          Navnet vises når brønnen er knyttet til et funn. Prospektnavn på tørre brønner finnes
-          ikke i Sodirs data.
-        </li>
-        <li>
-          Samme organisasjonsnummer i Brønnøysund regnes som samme selskap, også når navnet ble
-          byttet i en fusjon. Norsk Hydro Produksjon og Saga Petroleum er ikke slått inn i Equinor,
-          fordi de var andre selskaper, selv om virksomheten i dag ligger i Equinor-konsernet.
-          Bryteren over topp 10 velger om grafen og «Mest aktive operatør» bruker navnet på
-          boretidspunktet eller dagens selskap. Begge teller brønner, med operatøren fra da
-          brønnen ble boret. Brønnkortet viser alltid det navnet, og dagens selskap i parentes når
-          det er et annet.
-        </li>
-      </ul>
-    </details>
-  );
-}
+type Tab = "bronn" | "funn" | "om";
 
 export default function App() {
-  const [tab, setTab] = useState<"bronn" | "funn">("bronn");
+  const [tab, setTab] = useState<Tab>("bronn");
+  const [aboutJump, setAboutJump] = useState<{ id: string; n: number } | null>(null);
   const [data, setData] = useState<WellFile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [discoveries, setDiscoveries] = useState<DiscoveryFile | null>(null);
@@ -144,7 +91,18 @@ export default function App() {
     [filtered, years],
   );
   const operators = useMemo(() => topOperators(filtered, 10, nameOf), [filtered, nameOf]);
-  const updatedAt = tab === "funn" ? discoveries?.fetchedAt : data?.fetchedAt;
+  const updatedAt =
+    tab === "funn" ? discoveries?.fetchedAt ?? data?.fetchedAt : data?.fetchedAt ?? discoveries?.fetchedAt;
+
+  function openAbout(anchor: "tall-bronner" | "tall-funn") {
+    setAboutJump({ id: anchor, n: Date.now() });
+    setTab("om");
+  }
+
+  function chooseTab(next: Tab) {
+    if (next === "om") setAboutJump(null);
+    setTab(next);
+  }
 
   return (
     <div className="min-h-svh bg-paper text-ink">
@@ -158,14 +116,19 @@ export default function App() {
             <p className="mt-2 max-w-xl text-base text-white/85">
               {tab === "funn"
                 ? "Hvor store er funnene, og når ble de gjort?"
-                : "Hvor borer vi, hvem borer, og hvor ofte finner vi noe?"}
+                : tab === "om"
+                  ? "Hva tallene betyr, og hvor de kommer fra."
+                  : "Hvor borer vi, hvem borer, og hvor ofte finner vi noe?"}
             </p>
-            <div className="mt-4 flex gap-2" role="tablist" aria-label="Visning">
-              <TabButton selected={tab === "bronn"} onSelect={() => setTab("bronn")}>
+            <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Visning">
+              <TabButton selected={tab === "bronn"} onSelect={() => chooseTab("bronn")}>
                 Brønner
               </TabButton>
-              <TabButton selected={tab === "funn"} onSelect={() => setTab("funn")}>
+              <TabButton selected={tab === "funn"} onSelect={() => chooseTab("funn")}>
                 Funn
+              </TabButton>
+              <TabButton selected={tab === "om"} onSelect={() => chooseTab("om")}>
+                Om
               </TabButton>
             </div>
           </div>
@@ -198,7 +161,18 @@ export default function App() {
         <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter funn…</p>
       )}
 
-      {tab === "funn" && discoveries && <DiscoveryPanel file={discoveries} />}
+      {tab === "funn" && discoveries && (
+        <DiscoveryPanel file={discoveries} onOpenAbout={openAbout} />
+      )}
+
+      {tab === "om" && (
+        <AboutPage
+          wells={data ? wells : null}
+          reservesAsOf={discoveries?.reservesAsOf ?? null}
+          updatedAt={data?.fetchedAt ?? discoveries?.fetchedAt ?? null}
+          jump={aboutJump}
+        />
+      )}
 
       {tab === "bronn" && data && years && (
         <>
@@ -231,6 +205,7 @@ export default function App() {
               operator={stats.top}
               operatorHint={naming === "current" ? "dagens selskap" : "navn på boretidspunktet"}
             />
+            <MethodLink anchor="tall-bronner" onOpen={openAbout} />
             <WellMap
               wells={filtered}
               selectedId={visibleSelection}
@@ -243,7 +218,6 @@ export default function App() {
               naming={naming}
               onNaming={setNaming}
             />
-            <About wells={wells} />
           </main>
         </>
       )}

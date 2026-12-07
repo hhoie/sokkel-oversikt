@@ -28,6 +28,7 @@ import { formatNumber } from "../lib/format";
 import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
 import { countByResult } from "../lib/stats";
 import { trackLabel, type Well } from "../lib/wells";
+import { TermInfo } from "./TermInfo";
 
 /** Gratis lys kartstil, ingen nøkkel. OpenFreeMap bygger på OpenStreetMap. */
 const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -58,7 +59,11 @@ function TrackResult({
     <>
       {line.slice(0, at)}
       {" · "}
-      <span className="font-semibold text-fjord">{line.slice(at + " · ".length)}</span>
+      <span className="font-semibold text-fjord">
+        Ga funnet
+        <TermInfo term="Ga funnet" label="ga funnet" />
+        {line.slice(at + " · Ga funnet".length)}
+      </span>
     </>
   );
 }
@@ -319,7 +324,14 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
               Lukk
             </button>
           </div>
-          {heading && <p className="mt-1 text-sm font-semibold text-fjord">{heading}</p>}
+          {heading && (
+            <div className="mt-1 text-sm font-semibold text-fjord">
+              {heading}
+              {heading.startsWith("Avgrensning") && (
+                <TermInfo term="Avgrensning av funnet X" label="avgrensning" />
+              )}
+            </div>
+          )}
           <dl className="mt-2 space-y-1 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Borestart</dt>
@@ -349,6 +361,7 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
           </dl>
           <h3 className="mt-3 text-xs font-medium tracking-wide text-muted uppercase">
             Brønnbaner
+            <TermInfo term="Brønnbane" label="brønnbane" />
           </h3>
           <ul className="mt-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto">
             {selected.tracks.map((track) => {
@@ -377,7 +390,7 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
                     </a>
                     <span className="shrink-0 tabular-nums text-muted">{track.year}</span>
                   </div>
-                  <p className="text-xs text-muted">
+                  <div className="text-xs text-muted">
                     {trackLabel(track.track)}
                     {" · "}
                     <TrackResult
@@ -386,7 +399,7 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
                       discovery={track.discovery}
                       wellLabel={wellLabel}
                     />
-                  </p>
+                  </div>
                 </li>
               );
             })}
