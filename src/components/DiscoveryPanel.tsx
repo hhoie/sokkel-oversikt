@@ -1,0 +1,220 @@
+import { useMemo, useState } from "react";
+import { Filters } from "./Filters";
+import { DiscoveryList } from "./DiscoveryList";
+import { DiscoveryMap } from "./DiscoveryMap";
+import { DiscoveryTimeline } from "./DiscoveryTimeline";
+import type { AreaId } from "../lib/areas";
+import {
+  SIZE_MEASURES,
+  measureOf,
+  type SizeMeasure,
+} from "../lib/discoveries";
+import { formatNumber, formatShortDate, formatVolume } from "../lib/format";
+import type { DiscoveryFile, SizeUnit } from "../types";
+
+interface DiscoveryPanelProps {
+  file: DiscoveryFile;
+}
+
+export function DiscoveryPanel({ file }: DiscoveryPanelProps) {
+  const bounds = useMemo(() => yearBounds(file.discoveries), [file]);
+  const [years, setYears] = useState<[number, number]>([bounds.min, bounds.max]);
+  const [area, setArea] = useState<AreaId>("alle");
+  const [measure, setMeasure] = useState<SizeMeasure>("oe");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const counted = useMemo(
+    () => file.discoveries.filter((row) => inSelection(row.year, row.area, years, area)),
+    [file, years, area],
+  );
+  const sized = useMemo(
+    () => file.sizes.filter((row) => inSelection(row.year, row.area, years, area)),
+    [file, years, area],
+  );
+  const ranked = useMemo(
+    () =>
+      sized
+        .filter((row) => measureOf(row, measure) > 0)
+        .sort(
+          (a, b) =>
+            measureOf(b, measure) - measureOf(a, measure) || a.name.localeCompare(b.name, "nb"),
+        ),
+    [sized, measure],
+  );
+  const visibleSelection = ranked.some((row) => row.id === selectedId) ? selectedId : null;
+  const sumOe = sized.reduce((sum, row) => sum + row.oe, 0);
+  const largest = ranked[0] ?? null;
+  const labeled = new Set(ranked.slice(0, 10).map((row) => row.id));
+  const needle = query.trim().toLocaleLowerCase("nb");
+  const searched = needle
+    ? ranked.filter((row) => matchesQuery(row, needle))
+    : ranked;
+
+  return (
+    <>
+      <div className="border-b border-line bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+          <Filters
+            minYear={bounds.min}
+            maxYear={bounds.max}
+            years={years}
+            onYears={setYears}
+            area={area}
+            onArea={setArea}
+            summary={`${formatNumber(counted.length)} funn i utvalget`}
+          >
+            <div className="flex flex-wrap gap-1 rounded-lg bg-paper p-1" role="radiogroup" aria-label="Størrelse">
+              {SIZE_MEASURES.map((option) => {
+                const active = option.id === measure;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`rounded-md px-2.5 py-1 text-sm ${
+                      active ? "bg-white font-medium text-ink shadow-sm" : "text-muted hover:text-ink"
+                    }`}
+                    onClick={() => setMeasure(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Filters>
+        </div>
+      </div>
+
+      <main className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6">
+        {file.source === "factpages-csv" && (
+          <p className="rounded-xl bg-white px-4 py-2 text-sm text-muted ring-1 ring-line">
+            Koordinatene kommer fra FactPages-CSV fordi API-et ikke svarte. Desimalgradene er
+            ofte ED50, ikke WGS84.
+          </p>
+        )}
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Nøkkeltall">
+          <Kpi label="Antall funn" value={formatNumber(counted.length)} hint="Alle funn i utvalget" />
+          <Kpi
+            label="Med kjent størrelse"
+            value={formatNumber(sized.length)}
+            hint="Felt én gang, ellers eget anslag"
+          />
+          <Kpi
+            label="Sum o.e."
+            value={formatVolume(sumOe)}
+            hint="mill Sm³ o.e., opprinnelig utvinnbart"
+          />
+          <Kpi
+            label="Største"
+            value={largest?.name ?? "–"}
+            hint={
+              largest
+                ? `${formatVolume(measureOf(largest, measure))} ${
+                    SIZE_MEASURES.find((item) => item.id === measure)?.unit ?? ""
+                  }`
+                : "Ingen størrelse i utvalget"
+            }
+            compact
+          />
+        </section>
+        <DiscoveryMap
+          rows={ranked}
+          measure={measure}
+          selectedId={visibleSelection}
+          onSelect={setSelectedId}
+          area={area}
+        />
+        <div className="grid gap-3 lg:grid-cols-2">
+          <DiscoveryTimeline rows={ranked} measure={measure} labeledIds={labeled} />
+          <DiscoveryList
+            rows={searched.slice(0, 20)}
+            measure={measure}
+            total={searched.length}
+            query={query}
+            onQuery={setQuery}
+            selectedId={visibleSelection}
+            onSelect={setSelectedId}
+          />
+        </div>
+        <About asOf={file.reservesAsOf} />
+      </main>
+    </>
+  );
+}
+
+function Kpi({
+  label,
+  value,
+  hint,
+  compact = false,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  compact?: boolean;
+}) {
+  return (
+    <article className="rounded-2xl border border-line bg-white px-4 py-3">
+      <p className="text-sm text-muted">{label}</p>
+      <p
+        className={`mt-1 font-semibold text-ink ${
+          compact ? "line-clamp-2 text-xl leading-snug" : "text-3xl tabular-nums"
+        }`}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-muted">{hint}</p>
+    </article>
+  );
+}
+
+function About({ asOf }: { asOf: string }) {
+  return (
+    <details className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-muted">
+      <summary className="cursor-pointer font-medium text-ink">Slik er tallene regnet</summary>
+      <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
+        <li>
+          Størrelse er opprinnelig utvinnbare ressurser, inkludert det som er produsert. Tallene er
+          Sokkeldirektoratets anslag per {formatShortDate(asOf)}.
+        </li>
+        <li>
+          Utbygde funn vises med hele feltets volum, regnet én gang. Flere funn kan inngå i samme
+          felt. Oseberg har 13.
+        </li>
+        <li>
+          Funn som ikke er bygget ut, er anslag med usikkerhet, i ressursklasse 4–7. Heltrukken
+          kant på kartet er et felt. Stiplet kant er et funn som ikke er bygget ut.
+        </li>
+        <li>
+          Oljeekvivalenter: 1000 Sm³ gass = 1 Sm³ o.e., og 1 tonn NGL = 1,9 Sm³ o.e. Olje og
+          kondensat er 1 Sm³ = 1 Sm³ o.e. Gass i figuren er milliarder Sm³, og det tallet er likt
+          millioner Sm³ o.e.
+        </li>
+      </ul>
+    </details>
+  );
+}
+
+function inSelection(year: number, areaName: string, years: [number, number], area: AreaId): boolean {
+  if (year < years[0] || year > years[1]) return false;
+  if (area !== "alle" && areaName !== area) return false;
+  return true;
+}
+
+function matchesQuery(row: SizeUnit, needle: string): boolean {
+  if (row.name.toLocaleLowerCase("nb").includes(needle)) return true;
+  if (row.wellName.toLocaleLowerCase("nb").includes(needle)) return true;
+  return row.members.some((member) => member.name.toLocaleLowerCase("nb").includes(needle));
+}
+
+function yearBounds(rows: { year: number }[]): { min: number; max: number } {
+  return rows.reduce(
+    (acc, row) => ({
+      min: Math.min(acc.min, row.year),
+      max: Math.max(acc.max, row.year),
+    }),
+    { min: Infinity, max: -Infinity },
+  );
+}

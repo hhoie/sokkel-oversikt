@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fjord: #0c3d4e;
+  --color-ink: #142033;
+  --color-muted: #5c6b7a;
+  --color-line: #d5dee5;
+  --color-paper: #f3f6f8;
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.well-tip .maplibregl-popup-content {
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: #142033;
+  box-shadow: 0 8px 24px rgb(20 32 51 / 12%);
+}
+
+/* Tommelen tar imot klikk. Selve inputen ligger oppå sporet uten å blokkere det. */
+.year-range {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  background: transparent;
+  appearance: none;
+}
+
+.year-range::-webkit-slider-runnable-track {
+  height: 0;
+  background: transparent;
+}
+
+.year-range::-webkit-slider-thumb {
+  pointer-events: auto;
+  height: 22px;
+  width: 22px;
+  appearance: none;
+  border: 2px solid #0c3d4e;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.year-range::-moz-range-track {
+  height: 0;
+  background: transparent;
+  border: none;
+}
+
+.year-range::-moz-range-thumb {
+  pointer-events: auto;
+  height: 22px;
+  width: 22px;
+  border: 2px solid #0c3d4e;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #0c3d4e;
+  outline-offset: 2px;
+}

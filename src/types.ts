@@ -1,0 +1,100 @@
+/** Én letebrønnbane slik den ligger i public/data/wellbores.json. */
+export interface Wellbore {
+  id: number;
+  name: string;
+  /** wlbWell. Brønnen denne brønnbanen tilhører. */
+  well: string;
+  /** wlbDiskosWellboreType, trimmet: initial, sidetrack eller re-entry. */
+  track: string;
+  year: number;
+  operator: string;
+  /** Råverdi fra wlbContent, for eksempel OIL eller DRY. */
+  content: string | null;
+  /** wlbDiscoveryWellbore = YES: brønnbanen påviste et nytt funn. */
+  discovery: boolean;
+  /** wlbDiscovery, rå funnnavn, for eksempel "36/4-2 (Alpehumle)". */
+  discoveryName: string | null;
+  /** dscNpdidDiscovery, nøkkel mot funn-laget. */
+  discoveryId: number | null;
+  /** wlbMainArea: NORTH SEA, NORWEGIAN SEA eller BARENTS SEA. */
+  area: string;
+  reentry: boolean;
+  lng: number | null;
+  lat: number | null;
+  url: string;
+}
+
+export interface WellFile {
+  fetchedAt: string;
+  source: "sodir-api" | "factpages-csv";
+  count: number;
+  wells: Wellbore[];
+}
+
+/** Hydrokarbontype på et funn, gruppert som brønnkartet. */
+export type HydrocarbonGroup = "olje" | "gass" | "olje-gass" | "ukjent";
+
+/** Et funn som bare brukes til å telle «antall funn». */
+export interface DiscoveryCount {
+  id: number;
+  year: number;
+  area: string;
+}
+
+export interface SizeMember {
+  name: string;
+  year: number;
+}
+
+/**
+ * Én størrelse på kart, tidslinje og liste.
+ * Et felt er én rad. Et funn som ikke er bygget ut, er én rad.
+ */
+export interface SizeUnit {
+  id: string;
+  name: string;
+  year: number;
+  kind: "felt" | "funn";
+  status: string;
+  area: string;
+  hc: HydrocarbonGroup;
+  operator: string;
+  /** mill Sm³ */
+  oil: number;
+  /** mrd Sm³ */
+  gas: number;
+  /** mill tonn */
+  ngl: number;
+  /** mill Sm³ */
+  condensate: number;
+  /** mill Sm³ o.e. */
+  oe: number;
+  lng: number | null;
+  lat: number | null;
+  wellName: string;
+  fieldName: string | null;
+  /** Hovedfunn. Flere når feltet har mer enn ett som ikke er inkludert i et annet funn. */
+  mainNames: string[];
+  members: SizeMember[];
+  url: string;
+}
+
+/** Funn som har både felt og eget anslag. Anslaget er ikke med i størrelsene. */
+export interface HeldOutDiscovery {
+  name: string;
+  fieldName: string;
+  year: number;
+  status: string;
+  oe: number;
+}
+
+export interface DiscoveryFile {
+  fetchedAt: string;
+  source: "sodir-api" | "factpages-csv";
+  /** Dato for det offisielle anslaget, YYYY-MM-DD. */
+  reservesAsOf: string;
+  count: number;
+  discoveries: DiscoveryCount[];
+  sizes: SizeUnit[];
+  heldOut: HeldOutDiscovery[];
+}

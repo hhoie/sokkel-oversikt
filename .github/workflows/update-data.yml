@@ -1,0 +1,45 @@
+name: Oppdater brønner og funn
+
+on:
+  schedule:
+    # 03:15 UTC hver natt. Push til standardgrenen utløser ny Vercel-deploy.
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oppdater-letebronner
+  cancel-in-progress: false
+
+jobs:
+  hent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent kode
+        uses: actions/checkout@v4
+
+      - name: Sett opp Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer avhengigheter
+        run: npm ci
+
+      - name: Hent brønnbaner og funn
+        run: npm run fetch-data
+
+      - name: Committer hvis data er endret
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/wellbores.json public/data/discoveries.json
+          if git diff --staged --quiet; then
+            echo "Ingen endring i dataene."
+          else
+            git commit -m "Oppdater brønner og funn fra Sokkeldirektoratet"
+            git push
+          fi
