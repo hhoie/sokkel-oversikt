@@ -1,7 +1,7 @@
 {
-  "fetchedAt": "2026-12-07T19:54:33.199Z",
+  "fetchedAt": "2026-12-08T14:16:22.866Z",
   "source": "sodir-api",
-  "count": 2152,
+  "count": 2154,
   "wells": [
     {
       "id": 143,
@@ -34798,8 +34798,8 @@
       "discoveryId": 42002510,
       "area": "NORTH SEA",
       "reentry": false,
-      "lng": 3.12097,
-      "lat": 60.87413,
+      "lng": 3.12092,
+      "lat": 60.87418,
       "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10144"
     },
     {
@@ -36316,6 +36316,23 @@
       "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10634"
     },
     {
+      "id": 10650,
+      "name": "25/9-5 S",
+      "well": "25/9-5",
+      "track": "initial",
+      "year": 2026,
+      "operator": "Equinor Energy AS",
+      "content": null,
+      "discovery": false,
+      "discoveryName": null,
+      "discoveryId": null,
+      "area": "NORTH SEA",
+      "reentry": false,
+      "lng": 2.68413,
+      "lat": 59.35435,
+      "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10650"
+    },
+    {
       "id": 10620,
       "name": "30/8-7 S",
       "well": "30/8-7",
@@ -36341,8 +36358,8 @@
       "operator": "Equinor Energy AS",
       "content": "GAS/CONDENSATE",
       "discovery": true,
-      "discoveryName": null,
-      "discoveryId": null,
+      "discoveryName": "34/10-56 S (Rav)",
+      "discoveryId": 42002547,
       "area": "NORTH SEA",
       "reentry": false,
       "lng": 2.14673,
@@ -36399,6 +36416,23 @@
       "lng": 3.13039,
       "lat": 61.00112,
       "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10551"
+    },
+    {
+      "id": 10699,
+      "name": "35/10-17 S",
+      "well": "35/10-17",
+      "track": "initial",
+      "year": 2026,
+      "operator": "Vår Energi ASA",
+      "content": null,
+      "discovery": false,
+      "discoveryName": null,
+      "discoveryId": null,
+      "area": "NORTH SEA",
+      "reentry": false,
+      "lng": 3.30826,
+      "lat": 61.19923,
+      "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10699"
     },
     {
       "id": 10531,
