@@ -4,7 +4,8 @@ import { DiscoveryPanel } from "./components/DiscoveryPanel";
 import { ErrorBoundary, MapBoundary } from "./components/ErrorBoundary";
 import { Filters } from "./components/Filters";
 import { KpiCards } from "./components/KpiCards";
-import { MethodLink } from "./components/MethodNotes";
+import { MethodLink, type MethodAnchor } from "./components/MethodNotes";
+import { ProductionPanel } from "./components/ProductionPanel";
 import { WellCharts } from "./components/WellCharts";
 import { WellMap } from "./components/WellMap";
 import { operatorName, type OperatorNaming } from "./data/operator-groups";
@@ -12,9 +13,9 @@ import type { AreaId } from "./lib/areas";
 import { formatNumber, formatUpdated } from "./lib/format";
 import { summarize, topOperators, wellsPerYear } from "./lib/stats";
 import { groupWells, type Well } from "./lib/wells";
-import type { DiscoveryFile, WellFile } from "./types";
+import type { DiscoveryFile, ProductionFile, WellFile } from "./types";
 
-type Tab = "bronn" | "funn" | "om";
+type Tab = "bronn" | "funn" | "produksjon" | "om";
 
 const TAB_UNAVAILABLE = "Denne fanen kunne ikke vises.";
 
@@ -25,6 +26,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [discoveries, setDiscoveries] = useState<DiscoveryFile | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [production, setProduction] = useState<ProductionFile | null>(null);
+  const [productionError, setProductionError] = useState<string | null>(null);
   const [years, setYears] = useState<[number, number] | null>(null);
   const [area, setArea] = useState<AreaId>("alle");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -70,6 +73,26 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/data/production.json", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Kunne ikke lese produksjonsdata.");
+        return response.json() as Promise<ProductionFile>;
+      })
+      .then((file) => {
+        if (!Array.isArray(file.fields) || typeof file.lastCompleteYear !== "number") {
+          throw new Error("Uventet filformat.");
+        }
+        setProduction(file);
+      })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
+        setProductionError("Fant ikke produksjonsdata. Kjør npm run fetch-data og last siden på nytt.");
+      });
+    return () => controller.abort();
+  }, []);
+
   const wells = useMemo(() => (data ? groupWells(data.wells) : []), [data]);
 
   const filtered = useMemo(() => {
@@ -95,9 +118,13 @@ export default function App() {
   );
   const operators = useMemo(() => topOperators(filtered, 10, nameOf), [filtered, nameOf]);
   const updatedAt =
-    tab === "funn" ? discoveries?.fetchedAt ?? data?.fetchedAt : data?.fetchedAt ?? discoveries?.fetchedAt;
+    tab === "funn"
+      ? discoveries?.fetchedAt ?? data?.fetchedAt
+      : tab === "produksjon"
+        ? production?.fetchedAt ?? data?.fetchedAt
+        : data?.fetchedAt ?? discoveries?.fetchedAt ?? production?.fetchedAt;
 
-  function openAbout(anchor: "tall-bronner" | "tall-funn") {
+  function openAbout(anchor: MethodAnchor) {
     setAboutJump({ id: anchor, n: Date.now() });
     setTab("om");
   }
@@ -119,9 +146,11 @@ export default function App() {
             <p className="mt-2 max-w-xl text-base text-white/85">
               {tab === "funn"
                 ? "Hvor store er funnene, og når ble de gjort?"
-                : tab === "om"
-                  ? "Hva tallene betyr, og hvor de kommer fra."
-                  : "Hvor borer vi, hvem borer, og hvor ofte finner vi noe?"}
+                : tab === "produksjon"
+                  ? "Hva er produsert, og hva er igjen?"
+                  : tab === "om"
+                    ? "Hva tallene betyr, og hvor de kommer fra."
+                    : "Hvor borer vi, hvem borer, og hvor ofte finner vi noe?"}
             </p>
             <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Visning">
               <TabButton selected={tab === "bronn"} onSelect={() => chooseTab("bronn")}>
@@ -129,6 +158,9 @@ export default function App() {
               </TabButton>
               <TabButton selected={tab === "funn"} onSelect={() => chooseTab("funn")}>
                 Funn
+              </TabButton>
+              <TabButton selected={tab === "produksjon"} onSelect={() => chooseTab("produksjon")}>
+                Produksjon
               </TabButton>
               <TabButton selected={tab === "om"} onSelect={() => chooseTab("om")}>
                 Om
@@ -224,12 +256,40 @@ export default function App() {
         </ErrorBoundary>
       )}
 
+      {tab === "produksjon" && (
+        <ErrorBoundary message={TAB_UNAVAILABLE} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          {productionError && (
+            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-ink sm:px-6" role="alert">
+              {productionError}
+            </p>
+          )}
+
+          {!productionError && !production && (
+            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">
+              Henter produksjon…
+            </p>
+          )}
+
+          {production && <ProductionPanel file={production} onOpenAbout={openAbout} />}
+        </ErrorBoundary>
+      )}
+
       {tab === "om" && (
         <ErrorBoundary message={TAB_UNAVAILABLE} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
           <AboutPage
             wells={data ? wells : null}
             reservesAsOf={discoveries?.reservesAsOf ?? null}
-            updatedAt={data?.fetchedAt ?? discoveries?.fetchedAt ?? null}
+            production={
+              production
+                ? {
+                    lastCompleteYear: production.lastCompleteYear,
+                    ytdYear: production.ytdYear,
+                    throughMonth: production.throughMonth,
+                    reservesAsOf: production.reservesAsOf,
+                  }
+                : null
+            }
+            updatedAt={data?.fetchedAt ?? discoveries?.fetchedAt ?? production?.fetchedAt ?? null}
             jump={aboutJump}
           />
         </ErrorBoundary>

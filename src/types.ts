@@ -98,3 +98,47 @@ export interface DiscoveryFile {
   sizes: SizeUnit[];
   heldOut: HeldOutDiscovery[];
 }
+
+/** producing = i produksjon, shut-down = nedstengt, approved = godkjent for produksjon. */
+export type ProductionStatus = "producing" | "shut-down" | "approved";
+
+/** Netto produksjon. Olje, NGL, kondensat og o.e. i mill Sm³. Gass i mrd Sm³. */
+export interface ProductionVolume {
+  year: number;
+  oil: number;
+  gas: number;
+  ngl: number;
+  condensate: number;
+  oe: number;
+}
+
+export interface FieldProduction {
+  id: number;
+  name: string;
+  status: ProductionStatus;
+  /** Samme koder som brønnene: NORTH SEA, NORWEGIAN SEA, BARENTS SEA. */
+  area: string;
+  operator: string;
+  /** Produksjonsstart, YYYY-MM-DD. */
+  start: string | null;
+  /** Nedstengning, bare når dagens status er nedstengt. */
+  shutdown: string | null;
+  /** Opprinnelig utvinnbart, mill Sm³ o.e. Null når 2025-anslaget mangler. */
+  recoverableOe: number | null;
+  /** Gjenværende, mill Sm³ o.e. */
+  remainingOe: number | null;
+  /** Hele år med netto produksjon, til og med siste hele år. */
+  years: ProductionVolume[];
+  /** Ufullstendig år, summert fra måneder. */
+  ytd: ProductionVolume | null;
+}
+
+export interface ProductionFile {
+  fetchedAt: string;
+  source: "sodir-api" | "factpages-csv";
+  reservesAsOf: string;
+  lastCompleteYear: number;
+  ytdYear: number | null;
+  throughMonth: number | null;
+  fields: FieldProduction[];
+}

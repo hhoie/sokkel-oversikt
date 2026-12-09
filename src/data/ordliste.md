@@ -86,6 +86,17 @@ Olje og gass måles i ulike enheter, så de legges sammen som oljeekvivalenter (
 | Gjenværende | Det som fortsatt kan hentes opp. Ekofisk er stor opprinnelig (708), men har lite igjen (21). |
 | Tilstedeværende | Alt som finnes i bakken. Bare en del av det kan hentes opp. |
 
+## Produksjon
+
+Produksjon er det som er hentet opp fra et felt. Appen viser historiske tall. Sokkeldirektoratet publiserer ikke prognoser for produksjonen framover per felt.
+
+| Ord | Betydning |
+| --- | --- |
+| Netto (salgbar) produksjon | Det som er solgt fra feltet. Brutto er det som kom opp, også det som ble brent eller brukt på feltet. Appen bruker netto. |
+| Produksjonsstart | Datoen feltet først fikk statusen i produksjon. Finnes ikke datoen, brukes 1. januar i første år med netto produksjon. |
+| Gjenværende ressurser | Det Sokkeldirektoratet anslår at fortsatt kan hentes opp. Vises i stedet for en prognose, fordi prognoser per felt ikke publiseres. |
+| Nedstengt | Feltet er stengt. Levetidslinjen slutter på nedstengningsdatoen. |
+
 ## Selskaper
 
 Appen slår sammen operatørnavn bare der Brønnøysund viser samme organisasjonsnummer. Fusjoner mellom ulike selskaper er ikke slått sammen.

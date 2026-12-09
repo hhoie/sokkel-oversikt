@@ -4,7 +4,7 @@ import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
 import { MapBoundary } from "./ErrorBoundary";
 import { DiscoveryTimeline } from "./DiscoveryTimeline";
-import { MethodLink } from "./MethodNotes";
+import { MethodLink, type MethodAnchor } from "./MethodNotes";
 import { TermInfo } from "./TermInfo";
 import type { AreaId } from "../lib/areas";
 import {
@@ -17,7 +17,7 @@ import type { DiscoveryFile, SizeUnit } from "../types";
 
 interface DiscoveryPanelProps {
   file: DiscoveryFile;
-  onOpenAbout: (anchor: "tall-bronner" | "tall-funn") => void;
+  onOpenAbout: (anchor: MethodAnchor) => void;
 }
 
 export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {

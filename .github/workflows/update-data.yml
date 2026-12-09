@@ -29,17 +29,17 @@ jobs:
       - name: Installer avhengigheter
         run: npm ci
 
-      - name: Hent brønnbaner og funn
+      - name: Hent brønnbaner, funn og produksjon
         run: npm run fetch-data
 
       - name: Committer hvis data er endret
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/wellbores.json public/data/discoveries.json
+          git add public/data/wellbores.json public/data/discoveries.json public/data/production.json
           if git diff --staged --quiet; then
             echo "Ingen endring i dataene."
           else
-            git commit -m "Oppdater brønner og funn fra Sokkeldirektoratet"
+            git commit -m "Oppdater brønner, funn og produksjon fra Sokkeldirektoratet"
             git push
           fi

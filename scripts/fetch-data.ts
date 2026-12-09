@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeDiscoveries } from "./fetch-discoveries.ts";
+import { writeProduction } from "./fetch-production.ts";
 
 /** Samme form som src/types.ts. Skriptet står alene så det kan kjøres med tsx. */
 interface Wellbore {
@@ -369,6 +370,11 @@ async function main(): Promise<void> {
   }
   try {
     await writeDiscoveries();
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : String(error));
+  }
+  try {
+    await writeProduction();
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
   }

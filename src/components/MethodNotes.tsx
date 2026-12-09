@@ -1,12 +1,22 @@
 import { formatNumber, formatPercent, formatShortDate } from "../lib/format";
+import { monthName } from "../lib/production";
 import type { Well } from "../lib/wells";
+
+export type MethodAnchor = "tall-bronner" | "tall-funn" | "tall-produksjon";
+
+export interface ProductionNote {
+  lastCompleteYear: number;
+  ytdYear: number | null;
+  throughMonth: number | null;
+  reservesAsOf: string;
+}
 
 export function MethodLink({
   anchor,
   onOpen,
 }: {
-  anchor: "tall-bronner" | "tall-funn";
-  onOpen: (anchor: "tall-bronner" | "tall-funn") => void;
+  anchor: MethodAnchor;
+  onOpen: (anchor: MethodAnchor) => void;
 }) {
   return (
     <p className="text-sm">
@@ -27,9 +37,11 @@ export function MethodLink({
 export function MethodNotes({
   wells,
   reservesAsOf,
+  production,
 }: {
   wells: Well[] | null;
   reservesAsOf: string | null;
+  production: ProductionNote | null;
 }) {
   return (
     <div className="space-y-6">
@@ -61,6 +73,32 @@ export function MethodNotes({
             Oljeekvivalenter: 1000 Sm³ gass = 1 Sm³ o.e., og 1 tonn NGL = 1,9 Sm³ o.e. Olje og
             kondensat er 1 Sm³ = 1 Sm³ o.e. Gass i figuren er milliarder Sm³, og det tallet er likt
             millioner Sm³ o.e.
+          </li>
+        </ul>
+      </section>
+      <section id="tall-produksjon" className="scroll-mt-6">
+        <h3 className="text-base font-semibold text-ink">Produksjon</h3>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
+          <li>
+            Tallene er netto produksjon, altså det som er solgt. Gass som er brent eller brukt på
+            feltet, ligger i brutto og er ikke med.
+          </li>
+          <li>
+            Grafene stopper ved siste hele år
+            {production ? ` (${production.lastCompleteYear})` : ""}.
+            {production?.ytdYear != null && production.throughMonth != null
+              ? ` ${production.ytdYear} er bare med som hittil i år, til og med ${monthName(production.throughMonth)}.`
+              : " Det ufullstendige året vises for seg som hittil i år."}
+          </li>
+          <li>
+            Produksjonsstart er datoen feltet først fikk statusen «i produksjon». Mangler den
+            datoen, brukes 1. januar i første år med netto produksjon. Linjen slutter ved
+            nedstengning når dagens status er nedstengt, ellers ved i dag.
+          </li>
+          <li>
+            Sokkeldirektoratet publiserer ikke prognoser for framtidig produksjon per felt.
+            Framtiden vises som gjenværende ressurser
+            {production?.reservesAsOf ? ` per ${formatShortDate(production.reservesAsOf)}` : ""}.
           </li>
         </ul>
       </section>

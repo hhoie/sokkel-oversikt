@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "fetch-data": "tsx scripts/fetch-data.ts",
-    "test": "tsx --test src/lib/discovery-name.test.ts src/lib/wells.test.ts src/lib/discoveries.test.ts src/lib/glossary.test.ts src/lib/webgl.test.ts src/data/operator-groups.test.ts"
+    "test": "tsx --test src/lib/discovery-name.test.ts src/lib/wells.test.ts src/lib/discoveries.test.ts src/lib/glossary.test.ts src/lib/webgl.test.ts src/lib/production.test.ts src/data/operator-groups.test.ts"
   },
   "dependencies": {
     "maplibre-gl": "^6.21.0",

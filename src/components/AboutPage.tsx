@@ -3,16 +3,17 @@ import { GLOSSARY } from "../data/glossary";
 import { filterGlossary } from "../lib/glossary";
 import { formatUpdated } from "../lib/format";
 import type { Well } from "../lib/wells";
-import { MethodNotes } from "./MethodNotes";
+import { MethodNotes, type ProductionNote } from "./MethodNotes";
 
 interface AboutPageProps {
   wells: Well[] | null;
   reservesAsOf: string | null;
+  production: ProductionNote | null;
   updatedAt: string | null;
   jump: { id: string; n: number } | null;
 }
 
-export function AboutPage({ wells, reservesAsOf, updatedAt, jump }: AboutPageProps) {
+export function AboutPage({ wells, reservesAsOf, production, updatedAt, jump }: AboutPageProps) {
   const [query, setQuery] = useState("");
   const sections = useMemo(() => filterGlossary(GLOSSARY, query), [query]);
   const hits = sections.reduce((sum, section) => sum + section.entries.length, 0);
@@ -48,7 +49,7 @@ export function AboutPage({ wells, reservesAsOf, updatedAt, jump }: AboutPagePro
       <section>
         <h2 className="text-xl font-semibold text-ink">Slik er tallene regnet</h2>
         <div className="mt-3">
-          <MethodNotes wells={wells} reservesAsOf={reservesAsOf} />
+          <MethodNotes wells={wells} reservesAsOf={reservesAsOf} production={production} />
         </div>
       </section>
 

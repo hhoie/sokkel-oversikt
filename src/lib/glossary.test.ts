@@ -12,7 +12,7 @@ test("ordlisten hopper over tittel og byline", () => {
     glossary.some((section) => section.title.startsWith("Ordliste")),
     false,
   );
-  assert.equal(glossary.length, 8);
+  assert.equal(glossary.length, 9);
   assert.equal(glossary[1]?.columns[0], "Del");
 });
 
@@ -23,6 +23,10 @@ test("forklaringene til markørene finnes ett sted", () => {
   assert.match(meaningOf(glossary, "Oljeekvivalenter (o.e.)") ?? "", /1000 Sm³ gass/);
   assert.match(meaningOf(glossary, "Opprinnelig utvinnbart") ?? "", /produsert/);
   assert.match(meaningOf(glossary, "Ga funnet") ?? "", /wlbDiscoveryWellbore/);
+  assert.match(meaningOf(glossary, "Netto (salgbar) produksjon") ?? "", /solgt/);
+  assert.match(meaningOf(glossary, "Produksjonsstart") ?? "", /i produksjon/);
+  assert.match(meaningOf(glossary, "Gjenværende ressurser") ?? "", /prognose/);
+  assert.match(meaningOf(glossary, "Nedstengt") ?? "", /stengt/);
 });
 
 test("søk treffer ord og forklaring", () => {
