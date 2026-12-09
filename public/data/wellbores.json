@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-08T14:16:22.866Z",
+  "fetchedAt": "2026-12-09T16:29:51.161Z",
   "source": "sodir-api",
   "count": 2154,
   "wells": [
@@ -35257,8 +35257,8 @@
       "discoveryId": 42002511,
       "area": "BARENTS SEA",
       "reentry": false,
-      "lng": 22.52234,
-      "lat": 71.39246,
+      "lng": 22.52237,
+      "lat": 71.39245,
       "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10184"
     },
     {
@@ -36550,7 +36550,7 @@
       "area": "NORWEGIAN SEA",
       "reentry": false,
       "lng": 7.44942,
-      "lat": 64.65854,
+      "lat": 64.65855,
       "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10627"
     },
     {
