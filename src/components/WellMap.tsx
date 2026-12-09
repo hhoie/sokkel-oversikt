@@ -28,6 +28,8 @@ import { formatNumber } from "../lib/format";
 import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
 import { countByResult } from "../lib/stats";
 import { trackLabel, type Well } from "../lib/wells";
+import { useMapSupport } from "../lib/map-support";
+import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { TermInfo } from "./TermInfo";
 
 /** Gratis lys kartstil, ingen nøkkel. OpenFreeMap bygger på OpenStreetMap. */
@@ -122,6 +124,7 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
   const onSelectRef = useRef(onSelect);
   const wellsRef = useRef(wells);
   const [styleReady, setStyleReady] = useState(false);
+  const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
   const markedId = useRef<string | null>(null);
 
@@ -140,133 +143,144 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
   const legend = RESULT_GROUPS.filter((group) => counts[group.id] > 0);
 
   useEffect(() => {
+    if (support !== true) return;
     const container = containerRef.current;
     if (!container) return;
 
-    const map = new Map({
-      container,
-      style: MAP_STYLE,
-      center: [10, 65],
-      zoom: 3.6,
-      cooperativeGestures: true,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-    });
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    mapRef.current = map;
-
-    map.on("load", () => {
-      map.addSource("wells", {
-        type: "geojson",
-        data: toCollection(wellsRef.current),
-        promoteId: "id",
+    let removeMap = () => {};
+    try {
+      const map = new Map({
+        container,
+        style: MAP_STYLE,
+        center: [10, 65],
+        zoom: 3.6,
+        cooperativeGestures: true,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
       });
-
-      const colorMatch: unknown[] = ["match", ["get", "result"]];
-      for (const group of RESULT_GROUPS) colorMatch.push(group.id, group.color);
-      colorMatch.push("#56B4E9");
-
-      // Usynlig, større treffflate. Selve prikken er liten, særlig på mobil.
-      map.addLayer({
-        id: "wells-hit",
-        type: "circle",
-        source: "wells",
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 12, 7, 16, 10, 22],
-          "circle-color": "#000000",
-          "circle-opacity": 0.01,
-        },
+      removeMap = () => {
+        map.remove();
+        mapRef.current = null;
+      };
+      map.on("error", (event) => {
+        console.error(event.error);
       });
+      map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      mapRef.current = map;
 
-      map.addLayer({
-        id: "wells",
-        type: "circle",
-        source: "wells",
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 6, 7, 9, 11],
-          "circle-color": colorMatch as ExpressionSpecification,
-          "circle-opacity": 0.92,
-          "circle-stroke-color": [
-            "case",
-            ["boolean", ["feature-state", "selected"], false],
-            "#142033",
-            "#ffffff",
-          ],
-          "circle-stroke-width": [
-            "case",
-            ["boolean", ["feature-state", "selected"], false],
-            2.5,
-            1,
-          ],
-        },
-      });
+      map.on("load", () => {
+        map.addSource("wells", {
+          type: "geojson",
+          data: toCollection(wellsRef.current),
+          promoteId: "id",
+        });
 
-      // Ett punkt per brønn, ikke per brønnbane. Overlappende etiketter droppes.
-      // Funnbrønner med kjent navn får lavest sort-nøkkel og plasseres først.
-      map.addLayer({
-        id: "well-labels",
-        type: "symbol",
-        source: "wells",
-        minzoom: 8,
-        layout: {
-          "text-field": ["get", "label"],
-          "text-font": ["Noto Sans Regular"],
-          "text-size": 12,
-          "text-line-height": 1.15,
-          "text-offset": [0, 0.9],
-          "text-anchor": "top",
-          "text-max-width": 12,
-          "text-padding": 2,
-          "text-allow-overlap": false,
-          "text-optional": true,
-          "symbol-sort-key": ["get", "labelRank"],
-        },
-        paint: {
-          "text-color": "#142033",
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1.4,
-        },
-      });
+        const colorMatch: unknown[] = ["match", ["get", "result"]];
+        for (const group of RESULT_GROUPS) colorMatch.push(group.id, group.color);
+        colorMatch.push("#56B4E9");
 
-      const popup = new Popup({
-        closeButton: false,
-        closeOnClick: false,
-        offset: 14,
-        maxWidth: "240px",
-        className: "well-tip",
-      });
+        // Usynlig, større treffflate. Selve prikken er liten, særlig på mobil.
+        map.addLayer({
+          id: "wells-hit",
+          type: "circle",
+          source: "wells",
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 12, 7, 16, 10, 22],
+            "circle-color": "#000000",
+            "circle-opacity": 0.01,
+          },
+        });
 
-      map.on("click", (event: MapMouseEvent) => {
-        const hits = map.queryRenderedFeatures(event.point, { layers: ["wells-hit", "wells"] });
-        const id = featureName(hits[0]?.id ?? hits[0]?.properties?.id);
-        onSelectRef.current(id);
-      });
-      map.on("mousemove", (event: MapMouseEvent) => {
-        const hit = map.queryRenderedFeatures(event.point, { layers: ["wells-hit"] })[0];
-        const title = hit?.properties?.tipTitle;
-        if (!title) {
+        map.addLayer({
+          id: "wells",
+          type: "circle",
+          source: "wells",
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 6, 7, 9, 11],
+            "circle-color": colorMatch as ExpressionSpecification,
+            "circle-opacity": 0.92,
+            "circle-stroke-color": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              "#142033",
+              "#ffffff",
+            ],
+            "circle-stroke-width": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              2.5,
+              1,
+            ],
+          },
+        });
+
+        // Ett punkt per brønn, ikke per brønnbane. Overlappende etiketter droppes.
+        // Funnbrønner med kjent navn får lavest sort-nøkkel og plasseres først.
+        map.addLayer({
+          id: "well-labels",
+          type: "symbol",
+          source: "wells",
+          minzoom: 8,
+          layout: {
+            "text-field": ["get", "label"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 12,
+            "text-line-height": 1.15,
+            "text-offset": [0, 0.9],
+            "text-anchor": "top",
+            "text-max-width": 12,
+            "text-padding": 2,
+            "text-allow-overlap": false,
+            "text-optional": true,
+            "symbol-sort-key": ["get", "labelRank"],
+          },
+          paint: {
+            "text-color": "#142033",
+            "text-halo-color": "#ffffff",
+            "text-halo-width": 1.4,
+          },
+        });
+
+        const popup = new Popup({
+          closeButton: false,
+          closeOnClick: false,
+          offset: 14,
+          maxWidth: "240px",
+          className: "well-tip",
+        });
+
+        map.on("click", (event: MapMouseEvent) => {
+          const hits = map.queryRenderedFeatures(event.point, { layers: ["wells-hit", "wells"] });
+          const id = featureName(hits[0]?.id ?? hits[0]?.properties?.id);
+          onSelectRef.current(id);
+        });
+        map.on("mousemove", (event: MapMouseEvent) => {
+          const hit = map.queryRenderedFeatures(event.point, { layers: ["wells-hit"] })[0];
+          const title = hit?.properties?.tipTitle;
+          if (!title) {
+            popup.remove();
+            map.getCanvas().style.cursor = "";
+            return;
+          }
+          map.getCanvas().style.cursor = "pointer";
+          const sub = hit.properties.tipSub ? String(hit.properties.tipSub) : "";
+          popup.setLngLat(event.lngLat).setDOMContent(tipNode(String(title), sub)).addTo(map);
+        });
+        map.getCanvas().addEventListener("mouseleave", () => {
           popup.remove();
           map.getCanvas().style.cursor = "";
-          return;
-        }
-        map.getCanvas().style.cursor = "pointer";
-        const sub = hit.properties.tipSub ? String(hit.properties.tipSub) : "";
-        popup.setLngLat(event.lngLat).setDOMContent(tipNode(String(title), sub)).addTo(map);
-      });
-      map.getCanvas().addEventListener("mouseleave", () => {
-        popup.remove();
-        map.getCanvas().style.cursor = "";
-      });
+        });
 
-      setStyleReady(true);
-    });
+        setStyleReady(true);
+      });
+    } catch (error) {
+      removeMap();
+      throw error;
+    }
 
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
+    return removeMap;
+  }, [support]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -296,6 +310,10 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
     fittedArea.current = area;
     map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: 700 });
   }, [area, styleReady, wells]);
+
+  if (support === false) {
+    return <CalmNotice message={MAP_UNAVAILABLE} role="status" />;
+  }
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-line bg-white">

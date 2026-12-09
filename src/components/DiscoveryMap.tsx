@@ -12,6 +12,8 @@ import {
 } from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
 import { areaLabel, type AreaId } from "../lib/areas";
+import { useMapSupport } from "../lib/map-support";
+import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { hcColor, measureOf, measureUnit, statusLabel, type SizeMeasure } from "../lib/discoveries";
 import { formatVolume } from "../lib/format";
 import type { SizeUnit } from "../types";
@@ -102,6 +104,7 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area }: Disc
   const rowsRef = useRef(rows);
   const measureRef = useRef(measure);
   const [mapEpoch, setMapEpoch] = useState(0);
+  const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
   const markedId = useRef<string | null>(null);
 
@@ -125,150 +128,161 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area }: Disc
   }, [rows, measure]);
 
   useEffect(() => {
+    if (support !== true) return;
     const container = containerRef.current;
     if (!container) return;
 
-    const map = new MapLibreMap({
-      container,
-      style: MAP_STYLE,
-      center: [10, 65],
-      zoom: 3.6,
-      cooperativeGestures: true,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-    });
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    mapRef.current = map;
-
-    map.on("load", () => {
-      const collection = toCollection(rowsRef.current, measureRef.current);
-      map.addSource("discoveries", {
-        type: "geojson",
-        data: collection,
-        promoteId: "id",
+    let removeMap = () => {};
+    try {
+      const map = new MapLibreMap({
+        container,
+        style: MAP_STYLE,
+        center: [10, 65],
+        zoom: 3.6,
+        cooperativeGestures: true,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
       });
-
-      const colorMatch: unknown[] = ["match", ["get", "hc"]];
-      for (const group of HC_LEGEND) colorMatch.push(group.id, group.color);
-      colorMatch.push("#56B4E9");
-
-      map.addLayer({
-        id: "discoveries-hit",
-        type: "circle",
-        source: "discoveries",
-        paint: {
-          "circle-radius": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            3,
-            ["max", 12, radiusAt(0.72)],
-            6,
-            ["max", 14, radiusAt(1.05)],
-            8,
-            ["max", 16, radiusAt(1.3)],
-          ],
-          "circle-color": "#000000",
-          "circle-opacity": 0.01,
-        },
+      removeMap = () => {
+        map.remove();
+        mapRef.current = null;
+      };
+      map.on("error", (event) => {
+        console.error(event.error);
       });
+      map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+      mapRef.current = map;
 
-      map.addLayer({
-        id: "discoveries",
-        type: "circle",
-        source: "discoveries",
-        layout: { "circle-sort-key": ["*", ["get", "measure"], -1] },
-        paint: {
-          "circle-radius": radiusByZoom(),
-          "circle-color": colorMatch as ExpressionSpecification,
-          "circle-opacity": 0.88,
-          "circle-stroke-color": [
-            "case",
-            ["boolean", ["feature-state", "selected"], false],
-            "#142033",
-            ["==", ["get", "kind"], "felt"],
-            "#142033",
-            "#ffffff",
-          ],
-          "circle-stroke-width": [
-            "case",
-            ["boolean", ["feature-state", "selected"], false],
-            3,
-            ["==", ["get", "kind"], "felt"],
-            2,
-            1.25,
-          ],
-        },
-      });
+      map.on("load", () => {
+        const collection = toCollection(rowsRef.current, measureRef.current);
+        map.addSource("discoveries", {
+          type: "geojson",
+          data: collection,
+          promoteId: "id",
+        });
 
-      if (!map.hasImage("dashed-ring")) map.addImage("dashed-ring", dashedRing());
-      map.addLayer({
-        id: "discoveries-dash",
-        type: "symbol",
-        source: "discoveries",
-        filter: ["==", ["get", "kind"], "funn"],
-        layout: {
-          "icon-image": "dashed-ring",
-          "icon-size": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            3,
-            ["/", radiusAt(0.72), RING_RADIUS],
-            6,
-            ["/", radiusAt(1.05), RING_RADIUS],
-            8,
-            ["/", radiusAt(1.3), RING_RADIUS],
-          ],
-          "icon-allow-overlap": true,
-          "icon-ignore-placement": true,
-        },
-      });
+        const colorMatch: unknown[] = ["match", ["get", "hc"]];
+        for (const group of HC_LEGEND) colorMatch.push(group.id, group.color);
+        colorMatch.push("#56B4E9");
 
-      const popup = new Popup({
-        closeButton: false,
-        closeOnClick: false,
-        offset: 16,
-        maxWidth: "240px",
-        className: "well-tip",
-      });
+        map.addLayer({
+          id: "discoveries-hit",
+          type: "circle",
+          source: "discoveries",
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              ["max", 12, radiusAt(0.72)],
+              6,
+              ["max", 14, radiusAt(1.05)],
+              8,
+              ["max", 16, radiusAt(1.3)],
+            ],
+            "circle-color": "#000000",
+            "circle-opacity": 0.01,
+          },
+        });
 
-      const pick = (event: MapMouseEvent) =>
-        map.queryRenderedFeatures(event.point, { layers: ["discoveries-hit", "discoveries"] })[0];
+        map.addLayer({
+          id: "discoveries",
+          type: "circle",
+          source: "discoveries",
+          layout: { "circle-sort-key": ["*", ["get", "measure"], -1] },
+          paint: {
+            "circle-radius": radiusByZoom(),
+            "circle-color": colorMatch as ExpressionSpecification,
+            "circle-opacity": 0.88,
+            "circle-stroke-color": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              "#142033",
+              ["==", ["get", "kind"], "felt"],
+              "#142033",
+              "#ffffff",
+            ],
+            "circle-stroke-width": [
+              "case",
+              ["boolean", ["feature-state", "selected"], false],
+              3,
+              ["==", ["get", "kind"], "felt"],
+              2,
+              1.25,
+            ],
+          },
+        });
 
-      map.on("click", (event: MapMouseEvent) => {
-        const hit = pick(event);
-        const id = hit?.properties?.id;
-        onSelectRef.current(typeof id === "string" && id ? id : null);
-      });
-      map.on("mousemove", (event: MapMouseEvent) => {
-        const hit = pick(event);
-        const name = hit?.properties?.name;
-        if (!name) {
+        if (!map.hasImage("dashed-ring")) map.addImage("dashed-ring", dashedRing());
+        map.addLayer({
+          id: "discoveries-dash",
+          type: "symbol",
+          source: "discoveries",
+          filter: ["==", ["get", "kind"], "funn"],
+          layout: {
+            "icon-image": "dashed-ring",
+            "icon-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              3,
+              ["/", radiusAt(0.72), RING_RADIUS],
+              6,
+              ["/", radiusAt(1.05), RING_RADIUS],
+              8,
+              ["/", radiusAt(1.3), RING_RADIUS],
+            ],
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+        });
+
+        const popup = new Popup({
+          closeButton: false,
+          closeOnClick: false,
+          offset: 16,
+          maxWidth: "240px",
+          className: "well-tip",
+        });
+
+        const pick = (event: MapMouseEvent) =>
+          map.queryRenderedFeatures(event.point, { layers: ["discoveries-hit", "discoveries"] })[0];
+
+        map.on("click", (event: MapMouseEvent) => {
+          const hit = pick(event);
+          const id = hit?.properties?.id;
+          onSelectRef.current(typeof id === "string" && id ? id : null);
+        });
+        map.on("mousemove", (event: MapMouseEvent) => {
+          const hit = pick(event);
+          const name = hit?.properties?.name;
+          if (!name) {
+            popup.remove();
+            map.getCanvas().style.cursor = "";
+            return;
+          }
+          map.getCanvas().style.cursor = "pointer";
+          popup
+            .setLngLat(event.lngLat)
+            .setDOMContent(tipNode(String(name), String(hit.properties.tip ?? "")))
+            .addTo(map);
+        });
+        map.getCanvas().addEventListener("mouseleave", () => {
           popup.remove();
           map.getCanvas().style.cursor = "";
-          return;
-        }
-        map.getCanvas().style.cursor = "pointer";
-        popup
-          .setLngLat(event.lngLat)
-          .setDOMContent(tipNode(String(name), String(hit.properties.tip ?? "")))
-          .addTo(map);
-      });
-      map.getCanvas().addEventListener("mouseleave", () => {
-        popup.remove();
-        map.getCanvas().style.cursor = "";
-      });
+        });
 
-      setMapEpoch((epoch) => epoch + 1);
-    });
+        setMapEpoch((epoch) => epoch + 1);
+      });
+    } catch (error) {
+      removeMap();
+      throw error;
+    }
 
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
+    return removeMap;
+  }, [support]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -298,6 +312,10 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area }: Disc
     fittedArea.current = area;
     map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: 700 });
   }, [area, mapEpoch, rows]);
+
+  if (support === false) {
+    return <CalmNotice message={MAP_UNAVAILABLE} role="status" />;
+  }
 
   return (
     <section className="relative overflow-hidden rounded-2xl border border-line bg-white">

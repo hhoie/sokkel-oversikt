@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Filters } from "./Filters";
 import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
+import { MapBoundary } from "./ErrorBoundary";
 import { DiscoveryTimeline } from "./DiscoveryTimeline";
 import { MethodLink } from "./MethodNotes";
 import { TermInfo } from "./TermInfo";
@@ -133,13 +134,15 @@ export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
           />
         </section>
         <MethodLink anchor="tall-funn" onOpen={onOpenAbout} />
-        <DiscoveryMap
-          rows={ranked}
-          measure={measure}
-          selectedId={visibleSelection}
-          onSelect={setSelectedId}
-          area={area}
-        />
+        <MapBoundary>
+          <DiscoveryMap
+            rows={ranked}
+            measure={measure}
+            selectedId={visibleSelection}
+            onSelect={setSelectedId}
+            area={area}
+          />
+        </MapBoundary>
         <div className="grid gap-3 lg:grid-cols-2">
           <DiscoveryTimeline rows={ranked} measure={measure} labeledIds={labeled} />
           <DiscoveryList

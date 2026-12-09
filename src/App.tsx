@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AboutPage } from "./components/AboutPage";
 import { DiscoveryPanel } from "./components/DiscoveryPanel";
+import { ErrorBoundary, MapBoundary } from "./components/ErrorBoundary";
 import { Filters } from "./components/Filters";
 import { KpiCards } from "./components/KpiCards";
 import { MethodLink } from "./components/MethodNotes";
@@ -14,6 +15,8 @@ import { groupWells, type Well } from "./lib/wells";
 import type { DiscoveryFile, WellFile } from "./types";
 
 type Tab = "bronn" | "funn" | "om";
+
+const TAB_UNAVAILABLE = "Denne fanen kunne ikke vises.";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("bronn");
@@ -141,85 +144,95 @@ export default function App() {
         </div>
       </header>
 
-      {tab === "bronn" && error && (
-        <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-ink sm:px-6" role="alert">
-          {error}
-        </p>
+      {tab === "bronn" && (
+        <ErrorBoundary message={TAB_UNAVAILABLE} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          {error && (
+            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-ink sm:px-6" role="alert">
+              {error}
+            </p>
+          )}
+
+          {!error && (!data || !years) && (
+            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter letebrønner…</p>
+          )}
+
+          {data && years && (
+            <>
+              <div className="border-b border-line bg-white">
+                <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+                  <Filters
+                    minYear={yearBounds(wells).min}
+                    maxYear={yearBounds(wells).max}
+                    years={years}
+                    onYears={setYears}
+                    area={area}
+                    onArea={setArea}
+                    summary={`${formatNumber(filtered.length)} brønner i utvalget`}
+                  />
+                </div>
+              </div>
+
+              <main className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6">
+                {data.source === "factpages-csv" && (
+                  <p className="rounded-xl bg-white px-4 py-2 text-sm text-muted ring-1 ring-line">
+                    Kartpunktene kommer fra FactPages-CSV fordi API-et ikke svarte. Desimalgradene
+                    er ofte ED50, ikke WGS84.
+                  </p>
+                )}
+                <KpiCards
+                  total={stats.total}
+                  wellbores={stats.wellbores}
+                  discoveries={stats.discoveries}
+                  rate={stats.rate}
+                  operator={stats.top}
+                  operatorHint={naming === "current" ? "dagens selskap" : "navn på boretidspunktet"}
+                />
+                <MethodLink anchor="tall-bronner" onOpen={openAbout} />
+                <MapBoundary>
+                  <WellMap
+                    wells={filtered}
+                    selectedId={visibleSelection}
+                    onSelect={setSelectedId}
+                    area={area}
+                  />
+                </MapBoundary>
+                <WellCharts
+                  years={yearPoints}
+                  operators={operators}
+                  naming={naming}
+                  onNaming={setNaming}
+                />
+              </main>
+            </>
+          )}
+        </ErrorBoundary>
       )}
 
-      {tab === "bronn" && !error && (!data || !years) && (
-        <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter letebrønner…</p>
-      )}
+      {tab === "funn" && (
+        <ErrorBoundary message={TAB_UNAVAILABLE} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          {discoveryError && (
+            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-ink sm:px-6" role="alert">
+              {discoveryError}
+            </p>
+          )}
 
-      {tab === "funn" && discoveryError && (
-        <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-ink sm:px-6" role="alert">
-          {discoveryError}
-        </p>
-      )}
+          {!discoveryError && !discoveries && (
+            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter funn…</p>
+          )}
 
-      {tab === "funn" && !discoveryError && !discoveries && (
-        <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter funn…</p>
-      )}
-
-      {tab === "funn" && discoveries && (
-        <DiscoveryPanel file={discoveries} onOpenAbout={openAbout} />
+          {discoveries && <DiscoveryPanel file={discoveries} onOpenAbout={openAbout} />}
+        </ErrorBoundary>
       )}
 
       {tab === "om" && (
-        <AboutPage
-          wells={data ? wells : null}
-          reservesAsOf={discoveries?.reservesAsOf ?? null}
-          updatedAt={data?.fetchedAt ?? discoveries?.fetchedAt ?? null}
-          jump={aboutJump}
-        />
-      )}
-
-      {tab === "bronn" && data && years && (
-        <>
-          <div className="border-b border-line bg-white">
-            <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-              <Filters
-                minYear={yearBounds(wells).min}
-                maxYear={yearBounds(wells).max}
-                years={years}
-                onYears={setYears}
-                area={area}
-                onArea={setArea}
-                summary={`${formatNumber(filtered.length)} brønner i utvalget`}
-              />
-            </div>
-          </div>
-
-          <main className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6">
-            {data.source === "factpages-csv" && (
-              <p className="rounded-xl bg-white px-4 py-2 text-sm text-muted ring-1 ring-line">
-                Kartpunktene kommer fra FactPages-CSV fordi API-et ikke svarte. Desimalgradene
-                er ofte ED50, ikke WGS84.
-              </p>
-            )}
-            <KpiCards
-              total={stats.total}
-              wellbores={stats.wellbores}
-              discoveries={stats.discoveries}
-              rate={stats.rate}
-              operator={stats.top}
-              operatorHint={naming === "current" ? "dagens selskap" : "navn på boretidspunktet"}
-            />
-            <MethodLink anchor="tall-bronner" onOpen={openAbout} />
-            <WellMap
-              wells={filtered}
-              selectedId={visibleSelection}
-              onSelect={setSelectedId}
-              area={area}
-            />
-            <WellCharts
-              years={yearPoints}
-              operators={operators}
-              naming={naming}
-              onNaming={setNaming}
-            />
-          </main>
-        </>
+        <ErrorBoundary message={TAB_UNAVAILABLE} className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+          <AboutPage
+            wells={data ? wells : null}
+            reservesAsOf={discoveries?.reservesAsOf ?? null}
+            updatedAt={data?.fetchedAt ?? discoveries?.fetchedAt ?? null}
+            jump={aboutJump}
+          />
+        </ErrorBoundary>
       )}
 
       {updatedAt && (
