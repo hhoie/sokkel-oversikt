@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-09T16:29:51.161Z",
+  "fetchedAt": "2026-12-10T18:00:13.714Z",
   "source": "sodir-api",
   "count": 2154,
   "wells": [
@@ -36458,7 +36458,7 @@
       "track": "initial",
       "year": 2026,
       "operator": "Vår Energi ASA",
-      "content": null,
+      "content": "DRY",
       "discovery": false,
       "discoveryName": null,
       "discoveryId": null,
