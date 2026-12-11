@@ -26,6 +26,8 @@ import {
   fieldsInSelection,
   lifetimeRows,
   monthName,
+  shiftIsoDate,
+  shutdownGapLabel,
   productUnit,
   productValue,
   productionKpis,
@@ -43,6 +45,7 @@ import {
 } from "../lib/production";
 import { shelfProductionOeMill } from "../lib/fun-facts";
 import type { FieldProduction, ProductionFile } from "../types";
+import { CopyLink } from "./CopyLink";
 import { Filters } from "./Filters";
 import { MethodLink, type MethodAnchor } from "./MethodNotes";
 import { VolumeFacts } from "./VolumeFacts";
@@ -61,15 +64,46 @@ const tooltipStyle = {
 interface ProductionPanelProps {
   file: ProductionFile;
   onOpenAbout: (anchor: MethodAnchor) => void;
+  years: [number, number];
+  onYears: (next: [number, number]) => void;
+  area: AreaId;
+  onArea: (next: AreaId) => void;
+  product: Product;
+  onProduct: (next: Product) => void;
+  selectedId: number | null;
+  onSelect: (id: number | null) => void;
+  shareHref: string;
+  /** Øker når adressen skal åpne kurven. Nullstilles etter scrolling. */
+  locate: number;
+  onLocateHandled: () => void;
 }
 
-export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
+export function ProductionPanel({
+  file,
+  onOpenAbout,
+  years,
+  onYears,
+  area,
+  onArea,
+  product,
+  onProduct,
+  selectedId,
+  onSelect,
+  shareHref,
+  locate,
+  onLocateHandled,
+}: ProductionPanelProps) {
   const bounds = useMemo(() => yearBounds(file), [file]);
-  const [years, setYears] = useState<[number, number]>([bounds.min, bounds.max]);
-  const [area, setArea] = useState<AreaId>("alle");
-  const [product, setProduct] = useState<Product>("oe");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const today = file.fetchedAt.slice(0, 10);
+
+  useEffect(() => {
+    if (locate === 0) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("feltkurve")?.scrollIntoView({ block: "start" });
+      onLocateHandled();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [locate, onLocateHandled]);
 
   const colors = useMemo(() => fieldColors(file.fields), [file]);
   const kpis = useMemo(() => productionKpis(file, area, product), [file, area, product]);
@@ -110,9 +144,9 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
             minYear={bounds.min}
             maxYear={bounds.max}
             years={years}
-            onYears={setYears}
+            onYears={onYears}
             area={area}
-            onArea={setArea}
+            onArea={onArea}
             summary={`${formatNumber(fieldCount)} felt i utvalget`}
           >
             <div
@@ -131,7 +165,7 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
                     className={`rounded-md px-2.5 py-1 text-sm ${
                       active ? "bg-white font-medium text-ink shadow-sm" : "text-muted hover:text-ink"
                     }`}
-                    onClick={() => setProduct(option.id)}
+                    onClick={() => onProduct(option.id)}
                   >
                     {option.label}
                   </button>
@@ -201,7 +235,7 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
         </article>
 
         <section className="grid gap-3 lg:grid-cols-2">
-          <article className="rounded-2xl border border-line bg-white p-4">
+          <article id="sleipner-omradet" className="scroll-mt-6 rounded-2xl border border-line bg-white p-4">
             <h2 className="text-base font-semibold text-ink">Produsert mot gjenværende</h2>
             <p className="mb-3 text-sm text-muted">
               Topp 15 etter opprinnelig utvinnbart, og stolpen rekker til det volumet. Mørkt er
@@ -265,8 +299,8 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
         <article className="rounded-2xl border border-line bg-white p-4">
           <h2 className="text-base font-semibold text-ink">Levetid</h2>
           <p className="mb-3 text-sm text-muted">
-            Fra produksjonsstart til i dag, eller til nedstengning. Klikk et felt for å se
-            produksjonskurven.
+            Fra produksjonsstart til i dag, eller til nedstengning. Et hull er en periode
+            feltet var stengt og startet igjen. Klikk et felt for å se produksjonskurven.
           </p>
           <div className="mb-3 flex flex-wrap gap-3 text-sm text-muted">
             {AREA_OPTIONS.filter((option) => option.id !== "alle").map((option) => (
@@ -286,9 +320,9 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
             lastCompleteYear={file.lastCompleteYear}
             today={today}
             selectedId={selected}
-            onSelect={setSelectedId}
+            onSelect={onSelect}
           />
-          <FieldCurve field={selectedField} product={product} unit={unit} file={file} />
+          <FieldCurve field={selectedField} product={product} unit={unit} file={file} shareHref={shareHref} />
         </article>
 
         <article className="rounded-2xl border border-line bg-white p-4">
@@ -684,6 +718,43 @@ function ShareTip({
   );
 }
 
+function placeSpan(
+  startIso: string,
+  endIso: string,
+  from: number,
+  axisEnd: number,
+  span: number,
+  minWidth: number,
+): { left: number; width: number } | null {
+  const start = Math.max(yearFraction(startIso), from);
+  const end = Math.min(yearFraction(endIso), axisEnd);
+  if (end <= start) return null;
+  return {
+    left: ((start - from) / span) * 100,
+    width: Math.max(((end - start) / span) * 100, minWidth),
+  };
+}
+
+function lifetimeBars(
+  row: ReturnType<typeof lifetimeRows>[number],
+  from: number,
+  axisEnd: number,
+  span: number,
+): { left: number; width: number }[] {
+  const ranges: { start: string; end: string }[] = [];
+  let cursor = row.start;
+  for (const gap of row.gaps ?? []) {
+    if (gap.from > cursor) ranges.push({ start: cursor, end: gap.from });
+    const resume = shiftIsoDate(gap.to, 1);
+    if (resume > cursor) cursor = resume;
+  }
+  if (cursor < row.end) ranges.push({ start: cursor, end: row.end });
+  return ranges.flatMap((range) => {
+    const bar = placeSpan(range.start, range.end, from, axisEnd, span, 0.7);
+    return bar ? [bar] : [];
+  });
+}
+
 function LifetimeChart({
   rows,
   from,
@@ -721,12 +792,10 @@ function LifetimeChart({
       </div>
       <div className="max-h-[28rem] space-y-0.5 overflow-y-auto pr-1">
         {rows.map((row) => {
-          const start = Math.max(yearFraction(row.start), from);
-          const end = Math.min(yearFraction(row.end), axisEnd);
-          const left = ((start - from) / span) * 100;
-          const width = Math.max(((end - start) / span) * 100, 0.7);
           const selected = row.id === selectedId;
           const endText = row.shutDown ? row.end.slice(0, 4) : "i dag";
+          const rowTitle = `${row.name}, ${row.start.slice(0, 4)}–${endText}, ${areaLabel(row.area)}`;
+          const bars = lifetimeBars(row, from, axisEnd, span);
           return (
             <button
               key={row.id}
@@ -735,19 +804,39 @@ function LifetimeChart({
                 selected ? "bg-paper" : "hover:bg-paper"
               }`}
               aria-pressed={selected}
-              title={`${row.name}, ${row.start.slice(0, 4)}–${endText}, ${areaLabel(row.area)}`}
               onClick={() => onSelect(row.id)}
             >
-              <span className="truncate text-xs font-medium text-ink">{row.name}</span>
+              <span className="truncate text-xs font-medium text-ink" title={rowTitle}>
+                {row.name}
+              </span>
               <span className="relative h-3">
-                <span
-                  className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full"
-                  style={{
-                    left: `${left}%`,
-                    width: `${width}%`,
-                    backgroundColor: AREA_COLORS[row.area] ?? OTHER_FIELDS_COLOR,
-                  }}
-                />
+                {bars.map((bar) => (
+                  <span
+                    key={`${bar.left}-${bar.width}`}
+                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full"
+                    style={{
+                      left: `${bar.left}%`,
+                      width: `${bar.width}%`,
+                      backgroundColor: AREA_COLORS[row.area] ?? OTHER_FIELDS_COLOR,
+                    }}
+                    title={rowTitle}
+                  />
+                ))}
+                {(row.gaps ?? []).map((gap) => {
+                  // Eget mål, så hover viser nedstengningen og ikke feltlinjen.
+                  const hole = placeSpan(gap.from, shiftIsoDate(gap.to, 1), from, axisEnd, span, 0);
+                  if (!hole) return null;
+                  const label = shutdownGapLabel(gap);
+                  return (
+                    <span
+                      key={gap.from}
+                      className="absolute top-0 z-10 h-full"
+                      style={{ left: `${hole.left}%`, width: `${hole.width}%` }}
+                      title={label}
+                      aria-label={label}
+                    />
+                  );
+                })}
               </span>
             </button>
           );
@@ -762,11 +851,13 @@ function FieldCurve({
   product,
   unit,
   file,
+  shareHref,
 }: {
   field: FieldProduction | null;
   product: Product;
   unit: string;
   file: ProductionFile;
+  shareHref: string;
 }) {
   if (!field) {
     return (
@@ -777,8 +868,11 @@ function FieldCurve({
   const ytd = field.ytd ? productValue(field.ytd, product) : 0;
   const early = earlyProductionYear(field);
   return (
-    <div id="feltkurve" className="mt-4 border-t border-line pt-3">
-      <h3 className="text-sm font-semibold text-ink">{field.name}</h3>
+    <div id="feltkurve" className="mt-4 scroll-mt-6 border-t border-line pt-3">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-sm font-semibold text-ink">{field.name}</h3>
+        <CopyLink href={shareHref} />
+      </div>
       {early != null && (
         <p className="text-sm text-ink">Tidlig produksjon fra {early}</p>
       )}
@@ -1101,6 +1195,10 @@ function BarNote({ label, text }: { label: string; text: string }) {
         )}
     </span>
   );
+}
+
+export function productionYearSpan(file: ProductionFile): { min: number; max: number } {
+  return yearBounds(file);
 }
 
 function yearBounds(file: ProductionFile): { min: number; max: number } {

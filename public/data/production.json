@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-09T20:38:36.178Z",
+  "fetchedAt": "2026-12-11T22:06:49.746Z",
   "source": "sodir-api",
   "reservesAsOf": "2025-12-31",
   "lastCompleteYear": 2025,
@@ -14,6 +14,28 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1979-05-26",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1975-04-25",
+          "to": "1979-05-25"
+        },
+        {
+          "status": "producing",
+          "from": "1979-05-26",
+          "to": "1998-08-25"
+        },
+        {
+          "status": "shut-down",
+          "from": "1998-08-26",
+          "to": "2026-05-04"
+        },
+        {
+          "status": "approved",
+          "from": "2026-05-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 24.769,
       "remainingOe": 0,
       "years": [
@@ -188,6 +210,18 @@
       "operator": "Equinor Energy AS",
       "start": "2009-03-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-03-16",
+          "to": "2009-03-18"
+        },
+        {
+          "status": "producing",
+          "from": "2009-03-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 17.978,
       "remainingOe": 2.924,
       "years": [
@@ -345,6 +379,18 @@
       "operator": "Aker BP ASA",
       "start": "2026-08-26",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": "2026-08-25"
+        },
+        {
+          "status": "producing",
+          "from": "2026-08-26",
+          "to": null
+        }
+      ],
       "recoverableOe": 6.96,
       "remainingOe": 6.96,
       "years": [],
@@ -365,6 +411,18 @@
       "operator": "Aker BP ASA",
       "start": "2008-06-08",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2004-10-06",
+          "to": "2008-06-07"
+        },
+        {
+          "status": "producing",
+          "from": "2008-06-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 82.888,
       "remainingOe": 17.819,
       "years": [
@@ -530,6 +588,23 @@
       "operator": "",
       "start": "2012-10-07",
       "shutdown": "2023-06-23",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2011-11-04",
+          "to": "2012-10-06"
+        },
+        {
+          "status": "producing",
+          "from": "2012-10-07",
+          "to": "2023-06-22"
+        },
+        {
+          "status": "shut-down",
+          "from": "2023-06-23",
+          "to": null
+        }
+      ],
       "recoverableOe": 1.763,
       "remainingOe": 0,
       "years": [
@@ -640,6 +715,18 @@
       "operator": "Vår Energi ASA",
       "start": "1999-10-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1996-02-02",
+          "to": "1999-10-01"
+        },
+        {
+          "status": "producing",
+          "from": "1999-10-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 115.992,
       "remainingOe": 34.148,
       "years": [
@@ -885,6 +972,18 @@
       "operator": "Equinor Energy AS",
       "start": "2023-04-08",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-06-20",
+          "to": "2023-04-07"
+        },
+        {
+          "status": "producing",
+          "from": "2023-04-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 3.673,
       "remainingOe": 2.793,
       "years": [
@@ -930,6 +1029,13 @@
       "operator": "OMV (Norge) AS",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 7.34,
       "remainingOe": 7.355,
       "years": [],
@@ -943,6 +1049,18 @@
       "operator": "OKEA ASA",
       "start": "2026-12-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2024-11-19",
+          "to": "2026-12-02"
+        },
+        {
+          "status": "producing",
+          "from": "2026-12-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 3.775,
       "remainingOe": 3.775,
       "years": [],
@@ -956,6 +1074,18 @@
       "operator": "Repsol Norge AS",
       "start": "2007-09-12",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2005-07-01",
+          "to": "2007-09-11"
+        },
+        {
+          "status": "producing",
+          "from": "2007-09-12",
+          "to": null
+        }
+      ],
       "recoverableOe": 1.721,
       "remainingOe": 0.015,
       "years": [
@@ -1129,6 +1259,18 @@
       "operator": "OKEA ASA",
       "start": "1993-09-23",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1990-03-29",
+          "to": "1993-09-22"
+        },
+        {
+          "status": "producing",
+          "from": "1993-09-23",
+          "to": null
+        }
+      ],
       "recoverableOe": 72.839,
       "remainingOe": 2.72,
       "years": [
@@ -1414,6 +1556,18 @@
       "operator": "Equinor Energy AS",
       "start": "2023-10-20",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2021-06-29",
+          "to": "2023-10-19"
+        },
+        {
+          "status": "producing",
+          "from": "2023-10-20",
+          "to": null
+        }
+      ],
       "recoverableOe": 33.42,
       "remainingOe": 25.323,
       "years": [
@@ -1459,6 +1613,23 @@
       "operator": "",
       "start": "2014-12-24",
       "shutdown": "2018-05-08",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2011-11-11",
+          "to": "2014-12-23"
+        },
+        {
+          "status": "producing",
+          "from": "2014-12-24",
+          "to": "2018-05-07"
+        },
+        {
+          "status": "shut-down",
+          "from": "2018-05-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.492,
       "remainingOe": 0,
       "years": [
@@ -1505,6 +1676,18 @@
       "operator": "Equinor Energy AS",
       "start": "2017-07-12",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-01-17",
+          "to": "2017-07-11"
+        },
+        {
+          "status": "producing",
+          "from": "2017-07-12",
+          "to": null
+        }
+      ],
       "recoverableOe": 1.558,
       "remainingOe": 0.113,
       "years": [
@@ -1598,6 +1781,18 @@
       "operator": "Aker BP ASA",
       "start": "2015-01-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2012-10-26",
+          "to": "2015-01-18"
+        },
+        {
+          "status": "producing",
+          "from": "2015-01-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 6.361,
       "remainingOe": 1.956,
       "years": [
@@ -1707,6 +1902,23 @@
       "operator": "",
       "start": "1977-12-26",
       "shutdown": "1998-08-05",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1973-05-04",
+          "to": "1977-12-25"
+        },
+        {
+          "status": "producing",
+          "from": "1977-12-26",
+          "to": "1998-08-04"
+        },
+        {
+          "status": "shut-down",
+          "from": "1998-08-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.154,
       "remainingOe": 0,
       "years": [
@@ -1897,6 +2109,18 @@
       "operator": "OKEA ASA",
       "start": "1993-10-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1988-12-19",
+          "to": "1993-10-18"
+        },
+        {
+          "status": "producing",
+          "from": "1993-10-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 163.575,
       "remainingOe": 8.999,
       "years": [
@@ -2182,6 +2406,18 @@
       "operator": "Vår Energi ASA",
       "start": "2021-08-22",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2019-06-27",
+          "to": "2021-08-21"
+        },
+        {
+          "status": "producing",
+          "from": "2021-08-22",
+          "to": null
+        }
+      ],
       "recoverableOe": 9.846,
       "remainingOe": 3.137,
       "years": [
@@ -2243,6 +2479,18 @@
       "operator": "Harbour Energy Norge AS",
       "start": "2020-11-23",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-03-21",
+          "to": "2020-11-22"
+        },
+        {
+          "status": "producing",
+          "from": "2020-11-23",
+          "to": null
+        }
+      ],
       "recoverableOe": 24.533,
       "remainingOe": 18.862,
       "years": [
@@ -2304,6 +2552,23 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1979-12-02",
       "shutdown": "1998-08-05",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1975-04-25",
+          "to": "1979-12-01"
+        },
+        {
+          "status": "producing",
+          "from": "1979-12-02",
+          "to": "1998-08-04"
+        },
+        {
+          "status": "shut-down",
+          "from": "1998-08-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 7.192,
       "remainingOe": 0,
       "years": [
@@ -2478,6 +2743,18 @@
       "operator": "Aker BP ASA",
       "start": "2015-11-28",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2012-06-11",
+          "to": "2015-11-27"
+        },
+        {
+          "status": "producing",
+          "from": "2015-11-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 62.337,
       "remainingOe": 12.942,
       "years": [
@@ -2587,6 +2864,18 @@
       "operator": "Equinor Energy AS",
       "start": "2026-05-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2024-01-16",
+          "to": "2026-05-02"
+        },
+        {
+          "status": "producing",
+          "from": "2026-05-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 4.041,
       "remainingOe": 4.041,
       "years": [],
@@ -2607,6 +2896,18 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1971-06-15",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "producing",
+          "from": "1971-06-15",
+          "to": null
+        },
+        {
+          "status": "approved",
+          "from": "1972-03-01",
+          "to": "1971-06-14"
+        }
+      ],
       "recoverableOe": 708.025,
       "remainingOe": 20.745,
       "years": [
@@ -3068,6 +3369,18 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1979-08-08",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1975-04-25",
+          "to": "1979-08-07"
+        },
+        {
+          "status": "producing",
+          "from": "1979-08-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 211.61,
       "remainingOe": 28.329,
       "years": [
@@ -3465,6 +3778,18 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1993-05-12",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1990-12-14",
+          "to": "1993-05-11"
+        },
+        {
+          "status": "producing",
+          "from": "1993-05-12",
+          "to": null
+        }
+      ],
       "recoverableOe": 19.604,
       "remainingOe": 0.514,
       "years": [
@@ -3750,6 +4075,18 @@
       "operator": "Bridge Petroleum 3 Limited",
       "start": "2007-05-31",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2005-07-01",
+          "to": "2007-05-30"
+        },
+        {
+          "status": "producing",
+          "from": "2007-05-31",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.367,
       "remainingOe": 0.007,
       "years": [
@@ -3907,6 +4244,18 @@
       "operator": "Vår Energi ASA",
       "start": "2023-04-28",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2018-04-05",
+          "to": "2023-04-27"
+        },
+        {
+          "status": "producing",
+          "from": "2023-04-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 8.567,
       "remainingOe": 5.815,
       "years": [
@@ -3952,6 +4301,13 @@
       "operator": "Aker BP ASA",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 25.345,
       "remainingOe": 25.345,
       "years": [],
@@ -3965,6 +4321,23 @@
       "operator": "",
       "start": "2017-03-26",
       "shutdown": "2023-07-01",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2014-05-23",
+          "to": "2017-03-25"
+        },
+        {
+          "status": "producing",
+          "from": "2017-03-26",
+          "to": "2023-06-30"
+        },
+        {
+          "status": "shut-down",
+          "from": "2023-07-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.086,
       "remainingOe": 0,
       "years": [
@@ -4034,6 +4407,18 @@
       "operator": "Equinor Energy AS",
       "start": "2003-10-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2001-03-23",
+          "to": "2003-10-01"
+        },
+        {
+          "status": "producing",
+          "from": "2003-10-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 82.927,
       "remainingOe": 23.637,
       "years": [
@@ -4239,6 +4624,18 @@
       "operator": "Equinor Energy AS",
       "start": "2014-09-06",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2013-06-07",
+          "to": "2014-09-05"
+        },
+        {
+          "status": "producing",
+          "from": "2014-09-06",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.68,
       "remainingOe": 0,
       "years": [
@@ -4332,6 +4729,23 @@
       "operator": "Aker BP ASA",
       "start": "1977-09-13",
       "shutdown": "2004-10-26",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1974-06-13",
+          "to": "1977-09-12"
+        },
+        {
+          "status": "producing",
+          "from": "1977-09-13",
+          "to": "2004-10-25"
+        },
+        {
+          "status": "shut-down",
+          "from": "2004-10-26",
+          "to": null
+        }
+      ],
       "recoverableOe": 116.66,
       "remainingOe": 0,
       "years": [
@@ -4570,6 +4984,23 @@
       "operator": "Aker BP ASA",
       "start": "1995-05-15",
       "shutdown": "2001-03-05",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1992-05-18",
+          "to": "1995-05-14"
+        },
+        {
+          "status": "producing",
+          "from": "1995-05-15",
+          "to": "2001-03-04"
+        },
+        {
+          "status": "shut-down",
+          "from": "2001-03-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 7.265,
       "remainingOe": 0,
       "years": [
@@ -4640,6 +5071,13 @@
       "operator": "Aker BP ASA",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-27",
+          "to": null
+        }
+      ],
       "recoverableOe": 17.131,
       "remainingOe": 17.131,
       "years": [],
@@ -4653,6 +5091,23 @@
       "operator": "",
       "start": "2012-03-31",
       "shutdown": "2018-07-03",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2010-06-25",
+          "to": "2012-03-30"
+        },
+        {
+          "status": "producing",
+          "from": "2012-03-31",
+          "to": "2018-07-02"
+        },
+        {
+          "status": "shut-down",
+          "from": "2018-07-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.762,
       "remainingOe": 0,
       "years": [
@@ -4723,6 +5178,18 @@
       "operator": "Equinor Energy AS",
       "start": "2006-05-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2006-05-18",
+          "to": "2006-05-18"
+        },
+        {
+          "status": "producing",
+          "from": "2006-05-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 4.937,
       "remainingOe": 0.543,
       "years": [
@@ -4912,6 +5379,18 @@
       "operator": "Equinor Energy AS",
       "start": "2017-06-30",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2013-05-21",
+          "to": "2017-06-29"
+        },
+        {
+          "status": "producing",
+          "from": "2017-06-30",
+          "to": null
+        }
+      ],
       "recoverableOe": 30.499,
       "remainingOe": 6.205,
       "years": [
@@ -5005,6 +5484,18 @@
       "operator": "Vår Energi ASA",
       "start": "2010-11-07",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-06-14",
+          "to": "2010-11-06"
+        },
+        {
+          "status": "producing",
+          "from": "2010-11-07",
+          "to": null
+        }
+      ],
       "recoverableOe": 80.759,
       "remainingOe": 3.698,
       "years": [
@@ -5154,6 +5645,23 @@
       "operator": "Equinor Energy AS",
       "start": "2001-08-29",
       "shutdown": "2013-02-24",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2000-09-08",
+          "to": "2001-08-28"
+        },
+        {
+          "status": "producing",
+          "from": "2001-08-29",
+          "to": "2013-02-23"
+        },
+        {
+          "status": "shut-down",
+          "from": "2013-02-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 8.882,
       "remainingOe": 0,
       "years": [
@@ -5272,6 +5780,18 @@
       "operator": "Vår Energi ASA",
       "start": "2016-03-12",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2009-06-18",
+          "to": "2016-03-11"
+        },
+        {
+          "status": "producing",
+          "from": "2016-03-12",
+          "to": null
+        }
+      ],
       "recoverableOe": 32.095,
       "remainingOe": 10.275,
       "years": [
@@ -5373,6 +5893,18 @@
       "operator": "Equinor Energy AS",
       "start": "2003-09-23",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2000-06-14",
+          "to": "2003-09-22"
+        },
+        {
+          "status": "producing",
+          "from": "2003-09-23",
+          "to": null
+        }
+      ],
       "recoverableOe": 150.775,
       "remainingOe": 11.66,
       "years": [
@@ -5586,6 +6118,18 @@
       "operator": "Equinor Energy AS",
       "start": "2014-04-07",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2010-06-16",
+          "to": "2014-04-06"
+        },
+        {
+          "status": "producing",
+          "from": "2014-04-07",
+          "to": null
+        }
+      ],
       "recoverableOe": 49.219,
       "remainingOe": 9.02,
       "years": [
@@ -5703,6 +6247,18 @@
       "operator": "Equinor Energy AS",
       "start": "1986-12-22",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1981-10-09",
+          "to": "1986-12-21"
+        },
+        {
+          "status": "producing",
+          "from": "1986-12-22",
+          "to": null
+        }
+      ],
       "recoverableOe": 419.602,
       "remainingOe": 10.649,
       "years": [
@@ -6044,6 +6600,18 @@
       "operator": "Equinor Energy AS",
       "start": "1998-10-10",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1996-03-29",
+          "to": "1998-10-09"
+        },
+        {
+          "status": "producing",
+          "from": "1998-10-10",
+          "to": null
+        }
+      ],
       "recoverableOe": 205.444,
       "remainingOe": 26.365,
       "years": [
@@ -6289,6 +6857,18 @@
       "operator": "Equinor Energy AS",
       "start": "1996-04-21",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1995-08-29",
+          "to": "1996-04-20"
+        },
+        {
+          "status": "producing",
+          "from": "1996-04-21",
+          "to": null
+        }
+      ],
       "recoverableOe": 25.504,
       "remainingOe": 0.223,
       "years": [
@@ -6550,6 +7130,23 @@
       "operator": "",
       "start": "1990-06-21",
       "shutdown": "2020-02-29",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1987-06-02",
+          "to": "1990-06-20"
+        },
+        {
+          "status": "producing",
+          "from": "1990-06-21",
+          "to": "2020-02-28"
+        },
+        {
+          "status": "shut-down",
+          "from": "2020-02-29",
+          "to": null
+        }
+      ],
       "recoverableOe": 46.055,
       "remainingOe": 0,
       "years": [
@@ -6812,6 +7409,18 @@
       "operator": "Equinor Energy AS",
       "start": "2025-03-14",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-02-13",
+          "to": "2025-03-13"
+        },
+        {
+          "status": "producing",
+          "from": "2025-03-14",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.48,
       "remainingOe": 12.403,
       "years": [
@@ -6841,6 +7450,18 @@
       "operator": "Aker BP ASA",
       "start": "2024-04-20",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2013-05-21",
+          "to": "2024-04-19"
+        },
+        {
+          "status": "producing",
+          "from": "2024-04-20",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.829,
       "remainingOe": 0.05,
       "years": [
@@ -6878,6 +7499,18 @@
       "operator": "Equinor Energy AS",
       "start": "1995-10-18",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1991-05-14",
+          "to": "1995-10-17"
+        },
+        {
+          "status": "producing",
+          "from": "1995-10-18",
+          "to": null
+        }
+      ],
       "recoverableOe": 268.329,
       "remainingOe": 53.447,
       "years": [
@@ -7147,6 +7780,23 @@
       "operator": "Aker BP ASA",
       "start": "1985-12-13",
       "shutdown": "2020-06-09",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1981-06-10",
+          "to": "1985-12-12"
+        },
+        {
+          "status": "producing",
+          "from": "1985-12-13",
+          "to": "2020-06-08"
+        },
+        {
+          "status": "shut-down",
+          "from": "2020-06-09",
+          "to": null
+        }
+      ],
       "recoverableOe": 52.863,
       "remainingOe": 0,
       "years": [
@@ -7425,6 +8075,18 @@
       "operator": "Aker BP ASA",
       "start": "1990-09-30",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1988-06-26",
+          "to": "1990-09-29"
+        },
+        {
+          "status": "producing",
+          "from": "1990-09-30",
+          "to": null
+        }
+      ],
       "recoverableOe": 19.35,
       "remainingOe": 4.731,
       "years": [
@@ -7734,6 +8396,13 @@
       "operator": "Aker BP ASA",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-27",
+          "to": null
+        }
+      ],
       "recoverableOe": 43.905,
       "remainingOe": 43.905,
       "years": [],
@@ -7747,6 +8416,13 @@
       "operator": "Aker BP ASA",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2026-01-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 0,
       "remainingOe": 0,
       "years": [],
@@ -7760,6 +8436,23 @@
       "operator": "Equinor Energy AS",
       "start": "2001-11-21",
       "shutdown": "2014-09-03",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1999-02-02",
+          "to": "2001-11-20"
+        },
+        {
+          "status": "producing",
+          "from": "2001-11-21",
+          "to": "2014-09-02"
+        },
+        {
+          "status": "shut-down",
+          "from": "2014-09-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 22.665,
       "remainingOe": 0,
       "years": [
@@ -7886,6 +8579,18 @@
       "operator": "Equinor Energy AS",
       "start": "2013-03-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2011-06-24",
+          "to": "2013-03-01"
+        },
+        {
+          "status": "producing",
+          "from": "2013-03-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 4.458,
       "remainingOe": 1.213,
       "years": [
@@ -7963,6 +8668,18 @@
       "operator": "Aker BP ASA",
       "start": "2026-08-25",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": "2026-08-24"
+        },
+        {
+          "status": "producing",
+          "from": "2026-08-25",
+          "to": null
+        }
+      ],
       "recoverableOe": 3.695,
       "remainingOe": 3.705,
       "years": [],
@@ -7983,6 +8700,13 @@
       "operator": "Equinor Energy AS",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 23.591,
       "remainingOe": 23.591,
       "years": [],
@@ -7996,6 +8720,18 @@
       "operator": "TotalEnergies E&P UK Limited",
       "start": "2012-04-10",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2010-07-05",
+          "to": "2012-04-09"
+        },
+        {
+          "status": "producing",
+          "from": "2012-04-10",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.196,
       "remainingOe": 0,
       "years": [
@@ -8121,6 +8857,18 @@
       "operator": "Aker BP ASA",
       "start": "2016-12-24",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2013-05-21",
+          "to": "2016-12-23"
+        },
+        {
+          "status": "producing",
+          "from": "2016-12-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 31.365,
       "remainingOe": 8.299,
       "years": [
@@ -8222,6 +8970,23 @@
       "operator": "",
       "start": "2013-05-20",
       "shutdown": "2016-12-13",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2012-02-17",
+          "to": "2013-05-19"
+        },
+        {
+          "status": "producing",
+          "from": "2013-05-20",
+          "to": "2016-12-12"
+        },
+        {
+          "status": "shut-down",
+          "from": "2016-12-13",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.435,
       "remainingOe": 0,
       "years": [
@@ -8268,6 +9033,18 @@
       "operator": "Equinor Energy AS",
       "start": "2025-03-31",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2018-06-11",
+          "to": "2025-03-30"
+        },
+        {
+          "status": "producing",
+          "from": "2025-03-31",
+          "to": null
+        }
+      ],
       "recoverableOe": 95.416,
       "remainingOe": 88.84,
       "years": [
@@ -8297,6 +9074,18 @@
       "operator": "Equinor Energy AS",
       "start": "2019-10-05",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2015-06-18",
+          "to": "2019-10-04"
+        },
+        {
+          "status": "producing",
+          "from": "2019-10-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 422.017,
       "remainingOe": 200.597,
       "years": [
@@ -8374,6 +9163,23 @@
       "operator": "Vår Energi ASA",
       "start": "1999-10-25",
       "shutdown": "2016-12-13",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1997-06-10",
+          "to": "1999-10-24"
+        },
+        {
+          "status": "producing",
+          "from": "1999-10-25",
+          "to": "2016-12-12"
+        },
+        {
+          "status": "shut-down",
+          "from": "2016-12-13",
+          "to": null
+        }
+      ],
       "recoverableOe": 24.02,
       "remainingOe": 0,
       "years": [
@@ -8532,6 +9338,23 @@
       "operator": "",
       "start": "2015-03-16",
       "shutdown": "2022-05-01",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2011-06-09",
+          "to": "2015-03-15"
+        },
+        {
+          "status": "producing",
+          "from": "2015-03-16",
+          "to": "2022-04-30"
+        },
+        {
+          "status": "shut-down",
+          "from": "2022-05-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.265,
       "remainingOe": 0,
       "years": [
@@ -8610,6 +9433,18 @@
       "operator": "Equinor Energy AS",
       "start": "2005-11-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2001-12-17",
+          "to": "2005-11-02"
+        },
+        {
+          "status": "producing",
+          "from": "2005-11-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 82.168,
       "remainingOe": 13.781,
       "years": [
@@ -8799,6 +9634,18 @@
       "operator": "Equinor Energy AS",
       "start": "2004-09-26",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2000-06-14",
+          "to": "2004-09-25"
+        },
+        {
+          "status": "producing",
+          "from": "2004-09-26",
+          "to": null
+        }
+      ],
       "recoverableOe": 155.834,
       "remainingOe": 11.383,
       "years": [
@@ -8996,6 +9843,23 @@
       "operator": "Aker BP ASA",
       "start": "1994-05-13",
       "shutdown": "1999-03-25",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1991-09-06",
+          "to": "1994-05-12"
+        },
+        {
+          "status": "producing",
+          "from": "1994-05-13",
+          "to": "1999-03-24"
+        },
+        {
+          "status": "shut-down",
+          "from": "1999-03-25",
+          "to": null
+        }
+      ],
       "recoverableOe": 3.532,
       "remainingOe": 0,
       "years": [
@@ -9074,6 +9938,18 @@
       "operator": "Harbour Energy Norge AS",
       "start": "2017-12-16",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2015-09-04",
+          "to": "2017-12-15"
+        },
+        {
+          "status": "producing",
+          "from": "2017-12-16",
+          "to": null
+        }
+      ],
       "recoverableOe": 17.991,
       "remainingOe": 9.29,
       "years": [
@@ -9159,6 +10035,18 @@
       "operator": "Equinor Energy AS",
       "start": "2021-06-30",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2012-06-11",
+          "to": "2021-06-29"
+        },
+        {
+          "status": "producing",
+          "from": "2021-06-30",
+          "to": null
+        }
+      ],
       "recoverableOe": 32.757,
       "remainingOe": 17.142,
       "years": [
@@ -9220,6 +10108,18 @@
       "operator": "DNO Norge AS",
       "start": "2012-04-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2010-07-15",
+          "to": "2012-04-01"
+        },
+        {
+          "status": "producing",
+          "from": "2012-04-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 13.896,
       "remainingOe": 2.824,
       "years": [
@@ -9353,6 +10253,18 @@
       "operator": "Equinor Energy AS",
       "start": "2003-08-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2001-09-14",
+          "to": "2003-07-31"
+        },
+        {
+          "status": "producing",
+          "from": "2003-08-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 57.342,
       "remainingOe": 3.349,
       "years": [
@@ -9558,6 +10470,23 @@
       "operator": "",
       "start": "1993-01-01",
       "shutdown": "1993-11-04",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1992-11-06",
+          "to": "1992-12-31"
+        },
+        {
+          "status": "producing",
+          "from": "1993-01-01",
+          "to": "1993-11-03"
+        },
+        {
+          "status": "shut-down",
+          "from": "1993-11-04",
+          "to": null
+        }
+      ],
       "recoverableOe": 0.469,
       "remainingOe": 0,
       "years": [
@@ -9604,6 +10533,18 @@
       "operator": "Equinor Energy AS",
       "start": "2010-08-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2008-04-25",
+          "to": "2010-07-31"
+        },
+        {
+          "status": "producing",
+          "from": "2010-08-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.583,
       "remainingOe": 0.192,
       "years": [
@@ -9753,6 +10694,13 @@
       "operator": "Aker BP ASA",
       "start": null,
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-27",
+          "to": null
+        }
+      ],
       "recoverableOe": 47.619,
       "remainingOe": 47.619,
       "years": [],
@@ -9766,6 +10714,23 @@
       "operator": "",
       "start": "1980-09-28",
       "shutdown": "2014-03-31",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1976-12-15",
+          "to": "1980-09-27"
+        },
+        {
+          "status": "producing",
+          "from": "1980-09-28",
+          "to": "2014-03-30"
+        },
+        {
+          "status": "shut-down",
+          "from": "2014-03-31",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.815,
       "remainingOe": 0,
       "years": [
@@ -10052,6 +11017,18 @@
       "operator": "Equinor Energy AS",
       "start": "1997-09-30",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1995-06-12",
+          "to": "1997-09-29"
+        },
+        {
+          "status": "producing",
+          "from": "1997-09-30",
+          "to": null
+        }
+      ],
       "recoverableOe": 66.211,
       "remainingOe": 20.811,
       "years": [
@@ -10265,6 +11242,23 @@
       "operator": "Aker BP ASA",
       "start": "1983-12-01",
       "shutdown": "1993-05-08",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1980-09-12",
+          "to": "1983-11-30"
+        },
+        {
+          "status": "producing",
+          "from": "1983-12-01",
+          "to": "1993-05-07"
+        },
+        {
+          "status": "shut-down",
+          "from": "1993-05-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.68,
       "remainingOe": 0,
       "years": [
@@ -10367,6 +11361,18 @@
       "operator": "Equinor Energy AS",
       "start": "1997-11-06",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1995-03-09",
+          "to": "1997-11-05"
+        },
+        {
+          "status": "producing",
+          "from": "1997-11-06",
+          "to": null
+        }
+      ],
       "recoverableOe": 108.987,
       "remainingOe": 1.228,
       "years": [
@@ -10620,6 +11626,18 @@
       "operator": "Harbour Energy Norge AS",
       "start": "2022-07-29",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2018-09-27",
+          "to": "2022-07-28"
+        },
+        {
+          "status": "producing",
+          "from": "2022-07-29",
+          "to": null
+        }
+      ],
       "recoverableOe": 9.961,
       "remainingOe": 5.083,
       "years": [
@@ -10673,6 +11691,18 @@
       "operator": "Aker BP ASA",
       "start": "2019-03-16",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-05-12",
+          "to": "2019-03-15"
+        },
+        {
+          "status": "producing",
+          "from": "2019-03-16",
+          "to": null
+        }
+      ],
       "recoverableOe": 5.187,
       "remainingOe": 0.102,
       "years": [
@@ -10750,6 +11780,23 @@
       "operator": "Aker BP ASA",
       "start": "1984-04-01",
       "shutdown": "1994-08-01",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1980-07-18",
+          "to": "1984-03-31"
+        },
+        {
+          "status": "producing",
+          "from": "1984-04-01",
+          "to": "1994-07-31"
+        },
+        {
+          "status": "shut-down",
+          "from": "1994-08-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 27.48,
       "remainingOe": 0,
       "years": [
@@ -10852,6 +11899,18 @@
       "operator": "A/S Norske Shell",
       "start": "2007-09-13",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2004-04-02",
+          "to": "2007-09-12"
+        },
+        {
+          "status": "producing",
+          "from": "2007-09-13",
+          "to": null
+        }
+      ],
       "recoverableOe": 350.956,
       "remainingOe": 59.805,
       "years": [
@@ -11025,6 +12084,18 @@
       "operator": "Equinor Energy AS",
       "start": "1988-12-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1984-06-05",
+          "to": "1988-11-30"
+        },
+        {
+          "status": "producing",
+          "from": "1988-12-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 576.326,
       "remainingOe": 55.442,
       "years": [
@@ -11366,6 +12437,18 @@
       "operator": "Equinor Energy AS",
       "start": "2000-02-05",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1997-06-10",
+          "to": "2000-02-04"
+        },
+        {
+          "status": "producing",
+          "from": "2000-02-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 106.32,
       "remainingOe": 23.116,
       "years": [
@@ -11595,6 +12678,18 @@
       "operator": "Equinor Energy AS",
       "start": "1999-05-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1996-10-11",
+          "to": "1999-05-02"
+        },
+        {
+          "status": "producing",
+          "from": "1999-05-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 24.917,
       "remainingOe": 0.212,
       "years": [
@@ -11832,6 +12927,23 @@
       "operator": "",
       "start": "2012-04-14",
       "shutdown": "2018-04-01",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2009-06-19",
+          "to": "2012-04-13"
+        },
+        {
+          "status": "producing",
+          "from": "2012-04-14",
+          "to": "2018-03-31"
+        },
+        {
+          "status": "shut-down",
+          "from": "2018-04-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 1.11,
       "remainingOe": 0,
       "years": [
@@ -11902,6 +13014,18 @@
       "operator": "Repsol Norge AS",
       "start": "2009-01-24",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-06-15",
+          "to": "2009-01-23"
+        },
+        {
+          "status": "producing",
+          "from": "2009-01-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 3.687,
       "remainingOe": 0.009,
       "years": [
@@ -12052,6 +13176,18 @@
       "operator": "Vår Energi ASA",
       "start": "2006-03-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2005-11-10",
+          "to": "2006-03-18"
+        },
+        {
+          "status": "producing",
+          "from": "2006-03-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 15.603,
       "remainingOe": 1.154,
       "years": [
@@ -12233,6 +13369,18 @@
       "operator": "Equinor Energy AS",
       "start": "2002-12-22",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2001-08-31",
+          "to": "2002-12-21"
+        },
+        {
+          "status": "producing",
+          "from": "2002-12-22",
+          "to": null
+        }
+      ],
       "recoverableOe": 21.115,
       "remainingOe": 1.259,
       "years": [
@@ -12438,6 +13586,18 @@
       "operator": "Equinor Energy AS",
       "start": "2017-05-26",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-03-27",
+          "to": "2017-05-25"
+        },
+        {
+          "status": "producing",
+          "from": "2017-05-26",
+          "to": null
+        }
+      ],
       "recoverableOe": null,
       "remainingOe": null,
       "years": [
@@ -12523,6 +13683,18 @@
       "operator": "Aker BP ASA",
       "start": "2013-01-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-12-18",
+          "to": "2012-12-31"
+        },
+        {
+          "status": "producing",
+          "from": "2013-01-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 113.071,
       "remainingOe": 21.943,
       "years": [
@@ -12648,6 +13820,23 @@
       "operator": "",
       "start": "2004-03-03",
       "shutdown": "2023-06-23",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2002-07-05",
+          "to": "2004-03-02"
+        },
+        {
+          "status": "producing",
+          "from": "2004-03-03",
+          "to": "2023-06-22"
+        },
+        {
+          "status": "shut-down",
+          "from": "2023-06-23",
+          "to": null
+        }
+      ],
       "recoverableOe": 13.193,
       "remainingOe": 0,
       "years": [
@@ -12814,6 +14003,18 @@
       "operator": "Aker BP ASA",
       "start": "2020-03-11",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2018-03-23",
+          "to": "2020-03-10"
+        },
+        {
+          "status": "producing",
+          "from": "2020-03-11",
+          "to": null
+        }
+      ],
       "recoverableOe": 2.428,
       "remainingOe": 0.565,
       "years": [
@@ -12883,6 +14084,18 @@
       "operator": "Equinor Energy AS",
       "start": "2013-03-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2012-01-20",
+          "to": "2013-03-18"
+        },
+        {
+          "status": "producing",
+          "from": "2013-03-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 6.542,
       "remainingOe": 1.287,
       "years": [
@@ -12993,6 +14206,18 @@
       "operator": "Equinor Energy AS",
       "start": "1996-08-29",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1992-12-14",
+          "to": "1996-08-28"
+        },
+        {
+          "status": "producing",
+          "from": "1996-08-29",
+          "to": null
+        }
+      ],
       "recoverableOe": 214.225,
       "remainingOe": 9.085,
       "years": [
@@ -13254,6 +14479,18 @@
       "operator": "Equinor Energy AS",
       "start": "1993-08-24",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1986-12-15",
+          "to": "1993-08-23"
+        },
+        {
+          "status": "producing",
+          "from": "1993-08-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 121.888,
       "remainingOe": 0.069,
       "years": [
@@ -13539,6 +14776,18 @@
       "operator": "Equinor Energy AS",
       "start": "1992-08-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1988-05-27",
+          "to": "1992-08-02"
+        },
+        {
+          "status": "producing",
+          "from": "1992-08-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 335.413,
       "remainingOe": 67.656,
       "years": [
@@ -13832,6 +15081,18 @@
       "operator": "Equinor Energy AS",
       "start": "2007-08-21",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2002-03-07",
+          "to": "2007-08-20"
+        },
+        {
+          "status": "producing",
+          "from": "2007-08-21",
+          "to": null
+        }
+      ],
       "recoverableOe": 269.668,
       "remainingOe": 165.216,
       "years": [
@@ -14005,6 +15266,18 @@
       "operator": "Aker BP ASA",
       "start": "2021-09-29",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2019-06-26",
+          "to": "2021-09-28"
+        },
+        {
+          "status": "producing",
+          "from": "2021-09-29",
+          "to": null
+        }
+      ],
       "recoverableOe": 17.516,
       "remainingOe": 12.786,
       "years": [
@@ -14066,6 +15339,18 @@
       "operator": "Equinor Energy AS",
       "start": "1979-11-24",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1976-06-16",
+          "to": "1979-11-23"
+        },
+        {
+          "status": "producing",
+          "from": "1979-11-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 717.349,
       "remainingOe": 12.555,
       "years": [
@@ -14463,6 +15748,18 @@
       "operator": "Equinor Energy AS",
       "start": "1995-01-23",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1990-12-11",
+          "to": "1995-01-22"
+        },
+        {
+          "status": "producing",
+          "from": "1995-01-23",
+          "to": null
+        }
+      ],
       "recoverableOe": 48.822,
       "remainingOe": 3.345,
       "years": [
@@ -14732,6 +16029,18 @@
       "operator": "Equinor Energy AS",
       "start": "1994-09-24",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1990-12-11",
+          "to": "1994-09-23"
+        },
+        {
+          "status": "producing",
+          "from": "1994-09-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 50.863,
       "remainingOe": 2.877,
       "years": [
@@ -15009,6 +16318,18 @@
       "operator": "Equinor Energy AS",
       "start": "2014-03-24",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2012-11-23",
+          "to": "2014-03-23"
+        },
+        {
+          "status": "producing",
+          "from": "2014-03-24",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.097,
       "remainingOe": 2.599,
       "years": [
@@ -15126,6 +16447,18 @@
       "operator": "Equinor Energy AS",
       "start": "2000-08-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1999-04-30",
+          "to": "2000-07-31"
+        },
+        {
+          "status": "producing",
+          "from": "2000-08-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.527,
       "remainingOe": 0.278,
       "years": [
@@ -15355,6 +16688,18 @@
       "operator": "Aker BP ASA",
       "start": "2026-04-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": "2026-03-31"
+        },
+        {
+          "status": "producing",
+          "from": "2026-04-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 10.287,
       "remainingOe": 10.287,
       "years": [],
@@ -15375,6 +16720,18 @@
       "operator": "Aker BP ASA",
       "start": "2001-07-15",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2000-04-03",
+          "to": "2001-07-14"
+        },
+        {
+          "status": "producing",
+          "from": "2001-07-15",
+          "to": null
+        }
+      ],
       "recoverableOe": 15.298,
       "remainingOe": 0.436,
       "years": [
@@ -15596,6 +16953,18 @@
       "operator": "Aker BP ASA",
       "start": "2007-10-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-06-28",
+          "to": "2007-10-01"
+        },
+        {
+          "status": "producing",
+          "from": "2007-10-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 1.178,
       "remainingOe": 0.446,
       "years": [],
@@ -15609,6 +16978,18 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "2023-10-13",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2022-07-08",
+          "to": "2023-10-12"
+        },
+        {
+          "status": "producing",
+          "from": "2023-10-13",
+          "to": null
+        }
+      ],
       "recoverableOe": 24.996,
       "remainingOe": 19.401,
       "years": [
@@ -15654,6 +17035,28 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1988-10-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1986-06-12",
+          "to": "1988-10-02"
+        },
+        {
+          "status": "producing",
+          "from": "1988-10-03",
+          "to": "1998-08-04"
+        },
+        {
+          "status": "shut-down",
+          "from": "1998-08-05",
+          "to": "2026-05-04"
+        },
+        {
+          "status": "approved",
+          "from": "2026-05-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.747,
       "remainingOe": 0,
       "years": [
@@ -15756,6 +17159,33 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1978-06-28",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1973-05-04",
+          "to": "1978-06-27"
+        },
+        {
+          "status": "producing",
+          "from": "1978-06-28",
+          "to": "2015-12-31"
+        },
+        {
+          "status": "shut-down",
+          "from": "2016-01-01",
+          "to": "2019-11-13"
+        },
+        {
+          "status": "approved",
+          "from": "2019-11-14",
+          "to": "2020-12-02"
+        },
+        {
+          "status": "producing",
+          "from": "2020-12-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 43.434,
       "remainingOe": 2.401,
       "years": [
@@ -16129,6 +17559,18 @@
       "operator": "Equinor Energy AS",
       "start": "1994-06-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1991-05-14",
+          "to": "1994-06-02"
+        },
+        {
+          "status": "producing",
+          "from": "1994-06-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 81.871,
       "remainingOe": 6.161,
       "years": [
@@ -16406,6 +17848,18 @@
       "operator": "Equinor Energy AS",
       "start": "2019-07-16",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-03-30",
+          "to": "2019-07-15"
+        },
+        {
+          "status": "producing",
+          "from": "2019-07-16",
+          "to": null
+        }
+      ],
       "recoverableOe": 10.914,
       "remainingOe": 5.473,
       "years": [
@@ -16483,6 +17937,18 @@
       "operator": "Equinor Energy AS",
       "start": "1995-09-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1986-12-15",
+          "to": "1995-09-18"
+        },
+        {
+          "status": "producing",
+          "from": "1995-09-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 1815.948,
       "remainingOe": 576.315,
       "years": [
@@ -16792,6 +18258,18 @@
       "operator": "Equinor Energy AS",
       "start": null,
       "shutdown": "2017-05-28",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-04-06",
+          "to": "2017-05-27"
+        },
+        {
+          "status": "shut-down",
+          "from": "2017-05-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 0,
       "remainingOe": 0,
       "years": [],
@@ -16805,6 +18283,18 @@
       "operator": "DNO Norge AS",
       "start": "2011-02-12",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2010-03-26",
+          "to": "2011-02-11"
+        },
+        {
+          "status": "producing",
+          "from": "2011-02-12",
+          "to": null
+        }
+      ],
       "recoverableOe": 5.928,
       "remainingOe": 0.523,
       "years": [
@@ -16914,6 +18404,18 @@
       "operator": "Equinor Energy AS",
       "start": "2002-11-28",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1999-12-17",
+          "to": "2002-11-27"
+        },
+        {
+          "status": "producing",
+          "from": "2002-11-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 22.999,
       "remainingOe": 0.053,
       "years": [
@@ -17127,6 +18629,18 @@
       "operator": "Equinor Energy AS",
       "start": "2009-07-08",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2006-02-16",
+          "to": "2009-07-07"
+        },
+        {
+          "status": "producing",
+          "from": "2009-07-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 96.936,
       "remainingOe": 20.493,
       "years": [
@@ -17284,6 +18798,18 @@
       "operator": "Aker BP ASA",
       "start": "2024-09-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-05",
+          "to": "2024-09-01"
+        },
+        {
+          "status": "producing",
+          "from": "2024-09-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 5.758,
       "remainingOe": 3.992,
       "years": [
@@ -17321,6 +18847,18 @@
       "operator": "Aker BP ASA",
       "start": "1986-10-06",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1980-05-30",
+          "to": "1986-10-05"
+        },
+        {
+          "status": "producing",
+          "from": "1986-10-06",
+          "to": null
+        }
+      ],
       "recoverableOe": 87.706,
       "remainingOe": 0.439,
       "years": [
@@ -17662,6 +19200,18 @@
       "operator": "Equinor Energy AS",
       "start": "2005-11-08",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2004-07-02",
+          "to": "2005-11-07"
+        },
+        {
+          "status": "producing",
+          "from": "2005-11-08",
+          "to": null
+        }
+      ],
       "recoverableOe": 9.496,
       "remainingOe": 0.963,
       "years": [
@@ -17851,6 +19401,18 @@
       "operator": "Equinor Energy AS",
       "start": "2019-09-16",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2017-01-17",
+          "to": "2019-09-15"
+        },
+        {
+          "status": "producing",
+          "from": "2019-09-16",
+          "to": null
+        }
+      ],
       "recoverableOe": 2.746,
       "remainingOe": 0.378,
       "years": [
@@ -17928,6 +19490,23 @@
       "operator": "Aker BP ASA",
       "start": "2002-05-31",
       "shutdown": "2023-09-06",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2001-03-23",
+          "to": "2002-05-30"
+        },
+        {
+          "status": "producing",
+          "from": "2002-05-31",
+          "to": "2023-09-05"
+        },
+        {
+          "status": "shut-down",
+          "from": "2023-09-06",
+          "to": null
+        }
+      ],
       "recoverableOe": 5.331,
       "remainingOe": 0,
       "years": [
@@ -18118,6 +19697,18 @@
       "operator": "Equinor Energy AS",
       "start": "2015-01-03",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2011-06-09",
+          "to": "2015-01-02"
+        },
+        {
+          "status": "producing",
+          "from": "2015-01-03",
+          "to": null
+        }
+      ],
       "recoverableOe": 18.097,
       "remainingOe": 1.298,
       "years": [
@@ -18227,6 +19818,18 @@
       "operator": "Aker BP ASA",
       "start": "1982-10-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1977-06-02",
+          "to": "1982-09-30"
+        },
+        {
+          "status": "producing",
+          "from": "1982-10-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 198.483,
       "remainingOe": 32.761,
       "years": [
@@ -18600,6 +20203,23 @@
       "operator": "Repsol Norge AS",
       "start": "1998-12-22",
       "shutdown": "2016-06-02",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1996-05-03",
+          "to": "1998-12-21"
+        },
+        {
+          "status": "producing",
+          "from": "1998-12-22",
+          "to": "2016-06-01"
+        },
+        {
+          "status": "shut-down",
+          "from": "2016-06-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 16.688,
       "remainingOe": 0,
       "years": [
@@ -18766,6 +20386,18 @@
       "operator": "Harbour Energy Norge AS",
       "start": "2010-12-02",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-06-14",
+          "to": "2010-12-01"
+        },
+        {
+          "status": "producing",
+          "from": "2010-12-02",
+          "to": null
+        }
+      ],
       "recoverableOe": 47.4,
       "remainingOe": 6.965,
       "years": [
@@ -18915,6 +20547,18 @@
       "operator": "Equinor Energy AS",
       "start": "2025-12-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": "2025-11-30"
+        },
+        {
+          "status": "producing",
+          "from": "2025-12-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 7.087,
       "remainingOe": 6.853,
       "years": [
@@ -18944,6 +20588,23 @@
       "operator": "Equinor Energy AS",
       "start": "1989-12-26",
       "shutdown": "2022-02-18",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1987-06-02",
+          "to": "1989-12-25"
+        },
+        {
+          "status": "producing",
+          "from": "1989-12-26",
+          "to": "2022-02-17"
+        },
+        {
+          "status": "shut-down",
+          "from": "2022-02-18",
+          "to": null
+        }
+      ],
       "recoverableOe": 62.969,
       "remainingOe": 0,
       "years": [
@@ -19230,6 +20891,28 @@
       "operator": "ConocoPhillips Skandinavia AS",
       "start": "1977-05-31",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1973-05-04",
+          "to": "1977-05-30"
+        },
+        {
+          "status": "producing",
+          "from": "1977-05-31",
+          "to": "1998-08-24"
+        },
+        {
+          "status": "shut-down",
+          "from": "1998-08-25",
+          "to": "2026-05-04"
+        },
+        {
+          "status": "approved",
+          "from": "2026-05-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 41.038,
       "remainingOe": 0,
       "years": [
@@ -19420,6 +21103,18 @@
       "operator": "Equinor Energy AS",
       "start": "1997-01-28",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1994-12-16",
+          "to": "1997-01-27"
+        },
+        {
+          "status": "producing",
+          "from": "1997-01-28",
+          "to": null
+        }
+      ],
       "recoverableOe": 80.674,
       "remainingOe": 6.427,
       "years": [
@@ -19673,6 +21368,18 @@
       "operator": "Aker BP ASA",
       "start": "2008-08-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2005-03-18",
+          "to": "2008-07-31"
+        },
+        {
+          "status": "producing",
+          "from": "2008-08-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.805,
       "remainingOe": 0.921,
       "years": [
@@ -19838,6 +21545,18 @@
       "operator": "Equinor Energy AS",
       "start": "1999-04-21",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1996-03-29",
+          "to": "1999-04-20"
+        },
+        {
+          "status": "producing",
+          "from": "1999-04-21",
+          "to": null
+        }
+      ],
       "recoverableOe": 130.381,
       "remainingOe": 25.293,
       "years": [
@@ -20075,6 +21794,18 @@
       "operator": "Equinor Energy AS",
       "start": "2012-11-22",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2011-06-10",
+          "to": "2012-11-21"
+        },
+        {
+          "status": "producing",
+          "from": "2012-11-22",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.247,
       "remainingOe": 1.415,
       "years": [
@@ -20200,6 +21931,18 @@
       "operator": "Aker BP ASA",
       "start": "2009-09-10",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2007-01-18",
+          "to": "2009-09-09"
+        },
+        {
+          "status": "producing",
+          "from": "2009-09-10",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.521,
       "remainingOe": 0.915,
       "years": [
@@ -20357,6 +22100,23 @@
       "operator": "Equinor Energy AS",
       "start": "2008-02-12",
       "shutdown": "2016-09-22",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2005-04-22",
+          "to": "2008-02-11"
+        },
+        {
+          "status": "producing",
+          "from": "2008-02-12",
+          "to": "2016-09-21"
+        },
+        {
+          "status": "shut-down",
+          "from": "2016-09-22",
+          "to": null
+        }
+      ],
       "recoverableOe": 11.376,
       "remainingOe": 0,
       "years": [
@@ -20443,6 +22203,43 @@
       "operator": "Repsol Norge AS",
       "start": "1996-02-27",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1995-01-06",
+          "to": "1996-02-26"
+        },
+        {
+          "status": "producing",
+          "from": "1996-02-27",
+          "to": "2001-04-16"
+        },
+        {
+          "status": "shut-down",
+          "from": "2001-04-17",
+          "to": "2007-05-10"
+        },
+        {
+          "status": "approved",
+          "from": "2007-05-11",
+          "to": "2014-12-11"
+        },
+        {
+          "status": "shut-down",
+          "from": "2014-12-12",
+          "to": "2018-03-22"
+        },
+        {
+          "status": "approved",
+          "from": "2018-03-23",
+          "to": "2021-10-24"
+        },
+        {
+          "status": "producing",
+          "from": "2021-10-25",
+          "to": null
+        }
+      ],
       "recoverableOe": 14.333,
       "remainingOe": 2.831,
       "years": [
@@ -20552,6 +22349,23 @@
       "operator": "Equinor Energy AS",
       "start": "2009-01-05",
       "shutdown": "2013-06-29",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2008-05-21",
+          "to": "2009-01-04"
+        },
+        {
+          "status": "producing",
+          "from": "2009-01-05",
+          "to": "2013-06-28"
+        },
+        {
+          "status": "shut-down",
+          "from": "2013-06-29",
+          "to": null
+        }
+      ],
       "recoverableOe": 2.749,
       "remainingOe": 0,
       "years": [
@@ -20614,6 +22428,18 @@
       "operator": "Aker BP ASA",
       "start": "2021-11-05",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2018-04-06",
+          "to": "2021-11-04"
+        },
+        {
+          "status": "producing",
+          "from": "2021-11-05",
+          "to": null
+        }
+      ],
       "recoverableOe": 2.73,
       "remainingOe": 0,
       "years": [
@@ -20675,6 +22501,18 @@
       "operator": "Aker BP ASA",
       "start": "2026-09-01",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2023-06-28",
+          "to": "2026-08-31"
+        },
+        {
+          "status": "producing",
+          "from": "2026-09-01",
+          "to": null
+        }
+      ],
       "recoverableOe": 9.479,
       "remainingOe": 9.479,
       "years": [],
@@ -20695,6 +22533,23 @@
       "operator": "Aker BP ASA",
       "start": "1988-10-01",
       "shutdown": "1997-12-22",
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1984-12-14",
+          "to": "1988-09-30"
+        },
+        {
+          "status": "producing",
+          "from": "1988-10-01",
+          "to": "1997-12-21"
+        },
+        {
+          "status": "shut-down",
+          "from": "1997-12-22",
+          "to": null
+        }
+      ],
       "recoverableOe": 9.29,
       "remainingOe": 0,
       "years": [
@@ -20797,6 +22652,18 @@
       "operator": "Equinor Energy AS",
       "start": "1999-05-19",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "1996-06-14",
+          "to": "1999-05-18"
+        },
+        {
+          "status": "producing",
+          "from": "1999-05-19",
+          "to": null
+        }
+      ],
       "recoverableOe": 457.147,
       "remainingOe": 35.309,
       "years": [
@@ -21034,6 +22901,18 @@
       "operator": "Equinor Energy AS",
       "start": "2018-12-16",
       "shutdown": null,
+      "statusHistory": [
+        {
+          "status": "approved",
+          "from": "2013-06-07",
+          "to": "2018-12-15"
+        },
+        {
+          "status": "producing",
+          "from": "2018-12-16",
+          "to": null
+        }
+      ],
       "recoverableOe": 74.554,
       "remainingOe": 17.914,
       "years": [

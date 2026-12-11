@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AboutPage } from "./components/AboutPage";
+import { CopyLink } from "./components/CopyLink";
 import { DiscoveryPanel } from "./components/DiscoveryPanel";
 import { ErrorBoundary, MapBoundary } from "./components/ErrorBoundary";
 import { Filters } from "./components/Filters";
 import { KpiCards } from "./components/KpiCards";
 import { MethodLink, type MethodAnchor } from "./components/MethodNotes";
-import { ProductionPanel } from "./components/ProductionPanel";
+import { ProductionPanel, productionYearSpan } from "./components/ProductionPanel";
 import { WellCharts } from "./components/WellCharts";
 import { WellMap } from "./components/WellMap";
 import { operatorName, type OperatorNaming } from "./data/operator-groups";
@@ -19,21 +20,41 @@ import {
   showAllCategories,
   toggleCategory,
 } from "./lib/category-filter";
+import { DISCOVERY_CATEGORIES, discoveryCategory, type SizeMeasure } from "./lib/discoveries";
 import { shelfProductionOeMill, type ShelfYear } from "./lib/fun-facts";
 import { formatNumber, formatPercent, formatUpdated } from "./lib/format";
 import { GlossaryFactsProvider } from "./lib/glossary-facts";
 import { type MapFocus, type MapSearchHit, wellSearchItems } from "./lib/map-search";
+import { lifetimeRows, type Product } from "./lib/production";
 import { RESULT_GROUPS, resultOf } from "./lib/results";
 import { countByResult, summarize, topOperators, wellsPerYear } from "./lib/stats";
-import { explorationCounts, groupWells, type Well } from "./lib/wells";
-import type { DiscoveryFile, ProductionFile, WellFile } from "./types";
+import { useAddress } from "./lib/use-address";
+import {
+  clampSpan,
+  fluidToMeasure,
+  linkToken,
+  matchNamed,
+  matchWell,
+  measureToFluid,
+  readView,
+  type AppTab,
+  type ViewState,
+} from "./lib/view-url";
+import { explorationCounts, groupWells } from "./lib/wells";
+import type { DiscoveryFile, ProductionFile, SizeUnit, WellFile } from "./types";
 
-type Tab = "bronn" | "funn" | "produksjon" | "om";
+type Tab = AppTab;
 
 const TAB_UNAVAILABLE = "Denne fanen kunne ikke vises.";
+const WELL_IDS = new Set<string>(RESULT_GROUPS.map((group) => group.id));
+const FIND_IDS = new Set<string>(DISCOVERY_CATEGORIES.map((group) => group.id));
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("bronn");
+  const addressRef = useRef<ViewState | null>(null);
+  if (addressRef.current == null) addressRef.current = readView(window.location.search);
+  const initialAddress = addressRef.current;
+
+  const [tab, setTab] = useState<Tab>(initialAddress.tab);
   const [aboutJump, setAboutJump] = useState<{ id: string; n: number } | null>(null);
   const [data, setData] = useState<WellFile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,12 +63,41 @@ export default function App() {
   const [production, setProduction] = useState<ProductionFile | null>(null);
   const [productionError, setProductionError] = useState<string | null>(null);
   const [years, setYears] = useState<[number, number] | null>(null);
-  const [area, setArea] = useState<AreaId>("alle");
+  const [wellSpan, setWellSpan] = useState<{ min: number; max: number } | null>(null);
+  const [area, setArea] = useState<AreaId>(initialAddress.tab === "bronn" ? initialAddress.area : "alle");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [naming, setNaming] = useState<OperatorNaming>("current");
-  const [hiddenResults, setHiddenResults] = useState<ReadonlySet<string>>(() => new Set());
+  const [naming, setNaming] = useState<OperatorNaming>(
+    initialAddress.names === "boretid" ? "historical" : "current",
+  );
+  const [hiddenResults, setHiddenResults] = useState<ReadonlySet<string>>(
+    () => new Set(initialAddress.tab === "bronn" ? initialAddress.hidden.filter((id) => WELL_IDS.has(id)) : []),
+  );
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const focusToken = useRef(0);
+  const [findYears, setFindYears] = useState<[number, number] | null>(null);
+  const [findSpan, setFindSpan] = useState<{ min: number; max: number } | null>(null);
+  const [findArea, setFindArea] = useState<AreaId>(initialAddress.tab === "funn" ? initialAddress.area : "alle");
+  const [findMeasure, setFindMeasure] = useState<SizeMeasure>(
+    fluidToMeasure(initialAddress.tab === "funn" ? initialAddress.fluid : "totalt"),
+  );
+  const [findHidden, setFindHidden] = useState<ReadonlySet<string>>(
+    () => new Set(initialAddress.tab === "funn" ? initialAddress.hidden.filter((id) => FIND_IDS.has(id)) : []),
+  );
+  const [findSelected, setFindSelected] = useState<string | null>(null);
+  const [findFocus, setFindFocus] = useState<MapFocus | null>(null);
+  const findFocusToken = useRef(0);
+  const [prodYears, setProdYears] = useState<[number, number] | null>(null);
+  const [prodSpan, setProdSpan] = useState<{ min: number; max: number } | null>(null);
+  const [prodArea, setProdArea] = useState<AreaId>(
+    initialAddress.tab === "produksjon" ? initialAddress.area : "alle",
+  );
+  const [prodProduct, setProdProduct] = useState<Product>(
+    fluidToMeasure(initialAddress.tab === "produksjon" ? initialAddress.fluid : "totalt"),
+  );
+  const [prodSelected, setProdSelected] = useState<number | null>(null);
+  const [prodLocate, setProdLocate] = useState(0);
+  const clearFindFocus = useCallback(() => setFindFocus(null), []);
+  const clearProdLocate = useCallback(() => setProdLocate(0), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,9 +108,19 @@ export default function App() {
       })
       .then((file) => {
         if (!Array.isArray(file.wells)) throw new Error("Uventet filformat.");
-        const span = yearBounds(groupWells(file.wells));
+        const grouped = groupWells(file.wells);
+        const span = yearBounds(grouped);
+        const spec = addressRef.current?.tab === "bronn" ? addressRef.current : null;
         setData(file);
-        setYears([span.min, span.max]);
+        setWellSpan(span);
+        setYears(clampSpan(spec?.from ?? null, spec?.to ?? null, span));
+        const well = spec ? matchWell(grouped, spec.well) : null;
+        if (!well) return;
+        setSelectedId(well.name);
+        if (well.lng != null && well.lat != null) {
+          focusToken.current += 1;
+          setFocus({ id: well.name, lng: well.lng, lat: well.lat, token: focusToken.current });
+        }
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
@@ -80,7 +140,22 @@ export default function App() {
         if (!Array.isArray(file.discoveries) || !Array.isArray(file.sizes)) {
           throw new Error("Uventet filformat.");
         }
+        const span = yearBounds(file.discoveries);
+        const spec = addressRef.current?.tab === "funn" ? addressRef.current : null;
         setDiscoveries(file);
+        setFindSpan(span);
+        setFindYears(clampSpan(spec?.from ?? null, spec?.to ?? null, span));
+        if (!spec) return;
+        setFindArea(spec.area);
+        setFindMeasure(fluidToMeasure(spec.fluid));
+        setFindHidden(new Set(spec.hidden.filter((id) => FIND_IDS.has(id))));
+        const row = resolveSize(file.sizes, spec);
+        if (!row) return;
+        setFindSelected(row.id);
+        if (row.lng != null && row.lat != null) {
+          findFocusToken.current += 1;
+          setFindFocus({ id: row.id, lng: row.lng, lat: row.lat, token: findFocusToken.current });
+        }
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
@@ -100,7 +175,18 @@ export default function App() {
         if (!Array.isArray(file.fields) || typeof file.lastCompleteYear !== "number") {
           throw new Error("Uventet filformat.");
         }
+        const span = productionYearSpan(file);
+        const spec = addressRef.current?.tab === "produksjon" ? addressRef.current : null;
         setProduction(file);
+        setProdSpan(span);
+        setProdYears(clampSpan(spec?.from ?? null, spec?.to ?? null, span));
+        if (!spec) return;
+        setProdArea(spec.area);
+        setProdProduct(fluidToMeasure(spec.fluid));
+        const field = matchNamed(file.fields, spec.field, (item) => item.name, (item) => String(item.id));
+        if (!field) return;
+        setProdSelected(field.id);
+        setProdLocate((current) => current + 1);
       })
       .catch((reason: unknown) => {
         if (reason instanceof DOMException && reason.name === "AbortError") return;
@@ -174,6 +260,159 @@ export default function App() {
         ? production?.fetchedAt ?? data?.fetchedAt
         : data?.fetchedAt ?? discoveries?.fetchedAt ?? production?.fetchedAt;
 
+  const openSize = (() => {
+    if (!discoveries || !findYears || !findSelected) return null;
+    const [from, to] = findYears;
+    return (
+      discoveries.sizes.find((row) => {
+        if (row.id !== findSelected) return false;
+        if (row.year < from || row.year > to) return false;
+        if (findArea !== "alle" && row.area !== findArea) return false;
+        return !findHidden.has(discoveryCategory(row.hc));
+      }) ?? null
+    );
+  })();
+  const sizeToken = openSize
+    ? linkToken(
+        openSize.name,
+        openSize.id,
+        discoveries?.sizes.filter((row) => row.kind === openSize.kind) ?? [],
+      )
+    : null;
+  const openField =
+    production && prodYears && prodSelected != null
+      ? (lifetimeRows(
+          production.fields,
+          prodArea,
+          prodYears[0],
+          prodYears[1],
+          production.fetchedAt.slice(0, 10),
+        ).find((row) => row.id === prodSelected) ?? null)
+      : null;
+  const fieldToken =
+    openField && production
+      ? linkToken(
+          openField.name,
+          String(openField.id),
+          production.fields.map((field) => ({ name: field.name, id: String(field.id) })),
+        )
+      : null;
+  const view: ViewState =
+    tab === "funn"
+      ? {
+          tab,
+          well: null,
+          field: openSize?.kind === "felt" ? sizeToken : null,
+          find: openSize?.kind === "funn" ? sizeToken : null,
+          from: findYears?.[0] ?? null,
+          to: findYears?.[1] ?? null,
+          area: findArea,
+          fluid: measureToFluid(findMeasure),
+          hidden: [...findHidden].filter((id) => FIND_IDS.has(id)),
+          names: "selskap",
+        }
+      : tab === "produksjon"
+        ? {
+            tab,
+            well: null,
+            field: fieldToken,
+            find: null,
+            from: prodYears?.[0] ?? null,
+            to: prodYears?.[1] ?? null,
+            area: prodArea,
+            fluid: measureToFluid(prodProduct),
+            hidden: [],
+            names: "selskap",
+          }
+        : tab === "om"
+          ? {
+              tab,
+              well: null,
+              field: null,
+              find: null,
+              from: null,
+              to: null,
+              area: "alle",
+              fluid: "totalt",
+              hidden: [],
+              names: "selskap",
+            }
+          : {
+              tab: "bronn",
+              well: visibleSelection,
+              field: null,
+              find: null,
+              from: years?.[0] ?? null,
+              to: years?.[1] ?? null,
+              area,
+              fluid: "totalt",
+              hidden: [...hiddenResults].filter((id) => WELL_IDS.has(id)),
+              names: naming === "historical" ? "boretid" : "selskap",
+            };
+  const tabReady =
+    tab === "om" ||
+    (tab === "bronn" && years != null) ||
+    (tab === "funn" && findYears != null) ||
+    (tab === "produksjon" && prodYears != null);
+  const bounds =
+    tab === "bronn" ? wellSpan : tab === "funn" ? findSpan : tab === "produksjon" ? prodSpan : null;
+
+  function applyAddress(next: ViewState) {
+    addressRef.current = next;
+    setTab(next.tab);
+    if (next.tab === "om") {
+      setAboutJump(null);
+      return;
+    }
+    if (next.tab === "bronn") {
+      setArea(next.area);
+      setNaming(next.names === "boretid" ? "historical" : "current");
+      setHiddenResults(new Set(next.hidden.filter((id) => WELL_IDS.has(id))));
+      if (wellSpan) setYears(clampSpan(next.from, next.to, wellSpan));
+      const well = matchWell(wells, next.well);
+      setSelectedId(well?.name ?? null);
+      if (well && well.lng != null && well.lat != null) {
+        focusToken.current += 1;
+        setFocus({ id: well.name, lng: well.lng, lat: well.lat, token: focusToken.current });
+      }
+      return;
+    }
+    if (next.tab === "funn") {
+      setFindArea(next.area);
+      setFindMeasure(fluidToMeasure(next.fluid));
+      setFindHidden(new Set(next.hidden.filter((id) => FIND_IDS.has(id))));
+      if (findSpan) setFindYears(clampSpan(next.from, next.to, findSpan));
+      const row = discoveries ? resolveSize(discoveries.sizes, next) : null;
+      setFindSelected(row?.id ?? null);
+      if (row && row.lng != null && row.lat != null) {
+        findFocusToken.current += 1;
+        setFindFocus({ id: row.id, lng: row.lng, lat: row.lat, token: findFocusToken.current });
+      }
+      return;
+    }
+    setProdArea(next.area);
+    setProdProduct(fluidToMeasure(next.fluid));
+    if (prodSpan) setProdYears(clampSpan(next.from, next.to, prodSpan));
+    const field = production
+      ? matchNamed(production.fields, next.field, (item) => item.name, (item) => String(item.id))
+      : null;
+    setProdSelected(field?.id ?? null);
+    if (field) setProdLocate((current) => current + 1);
+  }
+
+  const query = useAddress(tabReady, view, bounds, applyAddress);
+  const shareHref = `${window.location.origin}${window.location.pathname}${query ? `?${query}` : ""}`;
+
+  useEffect(() => {
+    if (!tabReady) return;
+    const id = window.location.hash.replace(/^#/, "");
+    if (!id) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ block: "start" });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [tabReady, tab, findSelected, prodSelected, prodLocate]);
+
   function openAbout(anchor: MethodAnchor) {
     setAboutJump({ id: anchor, n: Date.now() });
     setTab("om");
@@ -220,19 +459,22 @@ export default function App() {
             <p className="mt-2 max-w-xl text-balance text-sm leading-snug text-white/85 sm:text-base">
               Leting, funn og produksjon på norsk sokkel siden 1966
             </p>
-            <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Visning">
-              <TabButton selected={tab === "bronn"} onSelect={() => chooseTab("bronn")}>
-                Brønner
-              </TabButton>
-              <TabButton selected={tab === "funn"} onSelect={() => chooseTab("funn")}>
-                Funn
-              </TabButton>
-              <TabButton selected={tab === "produksjon"} onSelect={() => chooseTab("produksjon")}>
-                Produksjon
-              </TabButton>
-              <TabButton selected={tab === "om"} onSelect={() => chooseTab("om")}>
-                Om
-              </TabButton>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Visning">
+                <TabButton selected={tab === "bronn"} onSelect={() => chooseTab("bronn")}>
+                  Brønner
+                </TabButton>
+                <TabButton selected={tab === "funn"} onSelect={() => chooseTab("funn")}>
+                  Funn
+                </TabButton>
+                <TabButton selected={tab === "produksjon"} onSelect={() => chooseTab("produksjon")}>
+                  Produksjon
+                </TabButton>
+                <TabButton selected={tab === "om"} onSelect={() => chooseTab("om")}>
+                  Om
+                </TabButton>
+              </div>
+              <CopyLink href={shareHref} tone="dark" />
             </div>
           </div>
           {updatedAt && (
@@ -308,6 +550,7 @@ export default function App() {
                       setHiddenResults(onlyCategory(id, RESULT_GROUPS.map((group) => group.id)))
                     }
                     onShowAllCategories={() => setHiddenResults(showAllCategories())}
+                    shareHref={shareHref}
                   />
                 </MapBoundary>
                 <WellCharts
@@ -338,7 +581,7 @@ export default function App() {
             <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter funn…</p>
           )}
 
-          {discoveries && (
+          {discoveries && findYears && (
             <DiscoveryPanel
               file={discoveries}
               wells={wells}
@@ -347,6 +590,19 @@ export default function App() {
               onOpenAbout={openAbout}
               onOpenWell={openDiscoveryWell}
               shelf={shelf}
+              years={findYears}
+              onYears={setFindYears}
+              area={findArea}
+              onArea={setFindArea}
+              measure={findMeasure}
+              onMeasure={setFindMeasure}
+              selectedId={findSelected}
+              onSelect={setFindSelected}
+              hiddenHc={findHidden}
+              onHiddenHc={setFindHidden}
+              shareHref={shareHref}
+              addressFocus={findFocus}
+              onAddressFocusHandled={clearFindFocus}
             />
           )}
         </ErrorBoundary>
@@ -366,7 +622,23 @@ export default function App() {
             </p>
           )}
 
-          {production && <ProductionPanel file={production} onOpenAbout={openAbout} />}
+          {production && prodYears && (
+            <ProductionPanel
+              file={production}
+              onOpenAbout={openAbout}
+              years={prodYears}
+              onYears={setProdYears}
+              area={prodArea}
+              onArea={setProdArea}
+              product={prodProduct}
+              onProduct={setProdProduct}
+              selectedId={prodSelected}
+              onSelect={setProdSelected}
+              shareHref={shareHref}
+              locate={prodLocate}
+              onLocateHandled={clearProdLocate}
+            />
+          )}
         </ErrorBoundary>
       )}
 
@@ -439,11 +711,31 @@ function TabButton({
   );
 }
 
-function yearBounds(wells: Well[]): { min: number; max: number } {
-  return wells.reduce(
-    (acc, well) => ({
-      min: Math.min(acc.min, well.year),
-      max: Math.max(acc.max, well.year),
+function resolveSize(sizes: readonly SizeUnit[], next: ViewState): SizeUnit | null {
+  if (next.field) {
+    return matchNamed(
+      sizes.filter((row) => row.kind === "felt"),
+      next.field,
+      (row) => row.name,
+      (row) => row.id,
+    );
+  }
+  if (next.find) {
+    return matchNamed(
+      sizes.filter((row) => row.kind === "funn"),
+      next.find,
+      (row) => row.name,
+      (row) => row.id,
+    );
+  }
+  return null;
+}
+
+function yearBounds(rows: { year: number }[]): { min: number; max: number } {
+  return rows.reduce(
+    (acc, row) => ({
+      min: Math.min(acc.min, row.year),
+      max: Math.max(acc.max, row.year),
     }),
     { min: Infinity, max: -Infinity },
   );

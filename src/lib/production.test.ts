@@ -8,6 +8,8 @@ import {
   displayFieldName,
   fieldColors,
   lifetimeRows,
+  productionGaps,
+  shutdownGapLabel,
   normalizeArea,
   productionKpis,
   productionShares,
@@ -133,6 +135,55 @@ test("produksjonsstart faller tilbake til første år, og nedstengt krever dagen
   assert.equal(frigg?.shutdown, "2004-10-26");
   assert.equal(troll?.start, "1990-01-01");
   assert.equal(troll?.shutdown, null);
+  const lives = lifetimeRows(built.fields, "alle", 1970, 2026, "2026-12-11");
+  assert.deepEqual(lives.find((row) => row.name === "Frigg")?.gaps, []);
+  assert.deepEqual(lives.find((row) => row.name === "Troll")?.gaps, []);
+});
+
+test("Yme har hull i levetiden fra nedstengning til ny oppstart", () => {
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles: [year(43807, "YME", 1996, 1), year(43807, "YME", 2021, 1)],
+    fields: [
+      { id: 43807, name: "YME", status: "Producing", area: "North sea", operator: "Repsol Norge AS" },
+    ],
+    statuses: [
+      { fieldId: 43807, status: "Approved for production", from: "1995-01-06", to: "1996-02-26" },
+      { fieldId: 43807, status: "Producing", from: "1996-02-27", to: "2001-04-16" },
+      { fieldId: 43807, status: "Shut down", from: "2001-04-17", to: "2007-05-10" },
+      { fieldId: 43807, status: "Approved for production", from: "2007-05-11", to: "2014-12-11" },
+      { fieldId: 43807, status: "Shut down", from: "2014-12-12", to: "2018-03-22" },
+      { fieldId: 43807, status: "Approved for production", from: "2018-03-23", to: "2021-10-24" },
+      { fieldId: 43807, status: "Producing", from: "2021-10-25", to: null },
+    ],
+    reserves: [],
+  });
+
+  const yme = built.fields.find((field) => field.name === "Yme");
+  assert.equal(yme?.status, "producing");
+  assert.equal(yme?.start, "1996-02-27");
+  assert.equal(yme?.shutdown, null);
+  assert.equal(yme?.statusHistory?.length, 7);
+  const gap = productionGaps(yme?.statusHistory)[0];
+  assert.deepEqual(gap, { from: "2001-04-17", to: "2021-10-24" });
+  assert.equal(gap ? shutdownGapLabel(gap) : "", "Nedstengt 17.04.2001–24.10.2021");
+
+  const row = lifetimeRows(built.fields, "alle", 1966, 2026, "2026-12-11").find((item) => item.name === "Yme");
+  assert.equal(row?.shutDown, false);
+  assert.equal(row?.end, "2026-12-11");
+  assert.deepEqual(row?.gaps, [{ from: "2001-04-17", to: "2021-10-24" }]);
+
+  const file = JSON.parse(
+    readFileSync(fileURLToPath(new URL("../../public/data/production.json", import.meta.url)), "utf8"),
+  ) as ProductionFile;
+  const stored = file.fields.find((field) => field.name === "Yme");
+  assert.equal(stored?.status, "producing");
+  assert.deepEqual(productionGaps(stored?.statusHistory), [{ from: "2001-04-17", to: "2021-10-24" }]);
+  assert.ok(
+    stored?.statusHistory?.some(
+      (period) => period.status === "shut-down" && period.from === "2014-12-12",
+    ),
+  );
 });
 
 test("de ti største får egne serier og resten blir Andre felt", () => {

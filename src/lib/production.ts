@@ -7,8 +7,10 @@
  * Prognoser finnes ikke i laget. Gjenværende kommer fra lag 7113, versjon 2025.
  */
 import type { AreaId } from "./areas.ts";
+import { formatShortDate } from "./format.ts";
 import type {
   FieldProduction,
+  FieldStatusPeriod,
   ProductionFile,
   ProductionStatus,
   ProductionVolume,
@@ -250,6 +252,7 @@ export function buildProduction(input: {
       operator: field.operator.trim(),
       start: null,
       shutdown: null,
+      statusHistory: [],
       recoverableOe: null,
       remainingOe: null,
       years: [],
@@ -298,6 +301,13 @@ export function buildProduction(input: {
 
   for (const field of byId.values()) {
     const history = statusByField.get(field.id) ?? [];
+    field.statusHistory = history
+      .map((row) => ({
+        status: normalizeStatus(row.status),
+        from: row.from,
+        to: row.to,
+      }))
+      .sort((a, b) => (a.from ?? "9999").localeCompare(b.from ?? "9999"));
     const producingFrom = earliestDate(
       history
         .filter((row) => normalizeStatus(row.status) === "producing")
@@ -345,6 +355,7 @@ function ensureField(
     operator: "",
     start: null,
     shutdown: null,
+    statusHistory: [],
     recoverableOe: null,
     remainingOe: null,
     years: [],
@@ -598,6 +609,13 @@ export function earlyProductionYear(field: FieldProduction): number | null {
   return first;
 }
 
+export interface LifetimeGap {
+  /** Første dag feltet var stengt, YYYY-MM-DD. */
+  from: string;
+  /** Siste dag før produksjonen startet igjen, YYYY-MM-DD. */
+  to: string;
+}
+
 export interface LifetimeRow {
   id: number;
   name: string;
@@ -605,6 +623,44 @@ export interface LifetimeRow {
   start: string;
   end: string;
   shutDown: boolean;
+  /** Hull mellom to produksjonsperioder. Tom når feltet ikke er startet igjen. */
+  gaps: LifetimeGap[];
+}
+
+/** Nedstengning som senere er fulgt av en ny produksjonsperiode. Godkjent tid imellom hører med i hullet. */
+export function productionGaps(history: readonly FieldStatusPeriod[] | undefined): LifetimeGap[] {
+  const rows = (history ?? [])
+    .filter((row): row is FieldStatusPeriod & { from: string } => !!row.from && /^\d{4}-\d{2}-\d{2}/.test(row.from))
+    .slice()
+    .sort((a, b) => a.from.localeCompare(b.from));
+  const producing = rows.filter((row) => row.status === "producing");
+  const gaps: LifetimeGap[] = [];
+  for (let index = 0; index < producing.length - 1; index += 1) {
+    const previous = producing[index];
+    const next = producing[index + 1];
+    if (!previous || !next || next.from <= previous.from) continue;
+    const shutdowns = rows.filter(
+      (row) =>
+        row.status === "shut-down" && row.from >= previous.from && row.from < next.from,
+    );
+    const firstShutdown = shutdowns[0]?.from;
+    if (!firstShutdown) continue;
+    const to = shiftIsoDate(next.from, -1);
+    if (to < firstShutdown) continue;
+    gaps.push({ from: firstShutdown, to });
+  }
+  return gaps;
+}
+
+export function shiftIsoDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+  const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1));
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function shutdownGapLabel(gap: LifetimeGap): string {
+  return `Nedstengt ${formatShortDate(gap.from)}–${formatShortDate(gap.to)}`;
 }
 
 export function lifetimeRows(
@@ -629,6 +685,7 @@ export function lifetimeRows(
           start: field.start,
           end,
           shutDown: field.shutdown != null,
+          gaps: productionGaps(field.statusHistory),
         },
       ];
     })

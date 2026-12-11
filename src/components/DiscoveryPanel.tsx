@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Filters } from "./Filters";
 import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
@@ -40,6 +40,19 @@ interface DiscoveryPanelProps {
   onOpenAbout: (anchor: MethodAnchor) => void;
   onOpenWell: (wellId: string) => void;
   shelf: ShelfYear | null;
+  years: [number, number];
+  onYears: (next: [number, number]) => void;
+  area: AreaId;
+  onArea: (next: AreaId) => void;
+  measure: SizeMeasure;
+  onMeasure: (next: SizeMeasure) => void;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  hiddenHc: ReadonlySet<string>;
+  onHiddenHc: Dispatch<SetStateAction<ReadonlySet<string>>>;
+  shareHref: string;
+  addressFocus: MapFocus | null;
+  onAddressFocusHandled: () => void;
 }
 
 export function DiscoveryPanel({
@@ -50,16 +63,30 @@ export function DiscoveryPanel({
   onOpenAbout,
   onOpenWell,
   shelf,
+  years,
+  onYears,
+  area,
+  onArea,
+  measure,
+  onMeasure,
+  selectedId,
+  onSelect,
+  hiddenHc,
+  onHiddenHc,
+  shareHref,
+  addressFocus,
+  onAddressFocusHandled,
 }: DiscoveryPanelProps) {
   const bounds = useMemo(() => yearBounds(file.discoveries), [file]);
-  const [years, setYears] = useState<[number, number]>([bounds.min, bounds.max]);
-  const [area, setArea] = useState<AreaId>("alle");
-  const [measure, setMeasure] = useState<SizeMeasure>("oe");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [hiddenHc, setHiddenHc] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const focusToken = useRef(0);
+
+  useEffect(() => {
+    if (!addressFocus) return;
+    setFocus(addressFocus);
+    onAddressFocusHandled();
+  }, [addressFocus, onAddressFocusHandled]);
 
   const inView = useMemo(
     () => file.discoveries.filter((row) => inSelection(row.year, row.area, years, area)),
@@ -117,11 +144,11 @@ export function DiscoveryPanel({
 
   function pickSize(hit: MapSearchHit) {
     if (hit.outside) {
-      setYears([bounds.min, bounds.max]);
-      setArea("alle");
-      setHiddenHc(showAllCategories());
+      onYears([bounds.min, bounds.max]);
+      onArea("alle");
+      onHiddenHc(showAllCategories());
     }
-    setSelectedId(hit.id);
+    onSelect(hit.id);
     focusToken.current += 1;
     setFocus({ id: hit.id, lng: hit.lng, lat: hit.lat, token: focusToken.current });
   }
@@ -134,9 +161,9 @@ export function DiscoveryPanel({
             minYear={bounds.min}
             maxYear={bounds.max}
             years={years}
-            onYears={setYears}
+            onYears={onYears}
             area={area}
-            onArea={setArea}
+            onArea={onArea}
             summary={formatFilterSummary(
               `${formatNumber(counted.length)} funn i utvalget`,
               activeCategoryLabels(hiddenHc, DISCOVERY_CATEGORIES),
@@ -154,7 +181,7 @@ export function DiscoveryPanel({
                     className={`rounded-md px-2.5 py-1 text-sm ${
                       active ? "bg-white font-medium text-ink shadow-sm" : "text-muted hover:text-ink"
                     }`}
-                    onClick={() => setMeasure(option.id)}
+                    onClick={() => onMeasure(option.id)}
                   >
                     {option.label}
                   </button>
@@ -225,7 +252,7 @@ export function DiscoveryPanel({
             rows={sized}
             measure={measure}
             selectedId={visibleSelection}
-            onSelect={setSelectedId}
+            onSelect={onSelect}
             area={area}
             shelf={shelf}
             searchItems={searchItems}
@@ -234,11 +261,10 @@ export function DiscoveryPanel({
             onFocusHandled={() => setFocus(null)}
             legend={legend}
             hiddenCategories={hiddenHc}
-            onToggleCategory={(id) => setHiddenHc((current) => toggleCategory(current, id))}
-            onOnlyCategory={(id) =>
-              setHiddenHc(onlyCategory(id, CATEGORY_IDS))
-            }
-            onShowAllCategories={() => setHiddenHc(showAllCategories())}
+            onToggleCategory={(id) => onHiddenHc((current) => toggleCategory(current, id))}
+            onOnlyCategory={(id) => onHiddenHc(onlyCategory(id, CATEGORY_IDS))}
+            onShowAllCategories={() => onHiddenHc(showAllCategories())}
+            shareHref={shareHref}
           />
         </MapBoundary>
         <FinderList
@@ -257,7 +283,7 @@ export function DiscoveryPanel({
             query={query}
             onQuery={setQuery}
             selectedId={visibleSelection}
-            onSelect={setSelectedId}
+            onSelect={onSelect}
           />
         </div>
       </main>

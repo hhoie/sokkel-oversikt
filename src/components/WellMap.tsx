@@ -36,6 +36,7 @@ import { useMapSupport } from "../lib/map-support";
 import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
+import { CopyLink } from "./CopyLink";
 import { MapFrame } from "./MapFrame";
 import { MapSearch } from "./MapSearch";
 import { TermInfo } from "./TermInfo";
@@ -57,6 +58,7 @@ interface WellMapProps {
   onToggleCategory: (id: string) => void;
   onOnlyCategory: (id: string) => void;
   onShowAllCategories: () => void;
+  shareHref: string;
 }
 
 function TrackResult({
@@ -149,6 +151,7 @@ export function WellMap({
   onToggleCategory,
   onOnlyCategory,
   onShowAllCategories,
+  shareHref,
 }: WellMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
@@ -387,13 +390,16 @@ export function WellMap({
         <article className={cardClass}>
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-lg font-semibold text-ink">{selected.name}</h2>
-            <button
-              type="button"
-              className="rounded-md px-2 text-sm text-muted hover:bg-paper"
-              onClick={() => onSelect(null)}
-            >
-              Lukk
-            </button>
+            <div className="flex shrink-0 items-center">
+              <CopyLink href={shareHref} />
+              <button
+                type="button"
+                className="rounded-md px-2 py-1 text-sm text-muted hover:bg-paper"
+                onClick={() => onSelect(null)}
+              >
+                Lukk
+              </button>
+            </div>
           </div>
           {heading && (
             <div className="mt-1 text-sm font-semibold text-fjord">

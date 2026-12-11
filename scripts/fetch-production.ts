@@ -4,7 +4,7 @@
  * Lag og felt er slått opp i Metadata/FeatureServer:
  *   7300 profiles                    – historisk netto produksjon, år og måned
  *   7100 field                       – navn, status, havområde, operatør
- *   7101 field_activity_status_hst   – produksjonsstart og nedstengning
+ *   7101 field_activity_status_hst   – hele statushistorikken, også ny oppstart
  *   7113 field_reserves              – opprinnelig og gjenværende o.e., fldVersion 2025
  *
  * Årsrader og månedsrader summeres ikke sammen. Måneder brukes bare for
@@ -16,6 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   buildProduction,
   monthName,
+  productionGaps,
   productionKpis,
   reserveBars,
   type RawField,
@@ -436,6 +437,12 @@ function logChecks(file: ProductionFile): void {
   );
   console.log(
     `Ekofisk ${((ekofisk?.share ?? 0) * 100).toFixed(1)} % (${ekofisk?.produced.toFixed(1) ?? 0} av ${ekofisk?.recoverable.toFixed(1) ?? 0}). Johan Sverdrup ${((johan?.share ?? 0) * 100).toFixed(1)} %.`,
+  );
+  const restarted = file.fields.filter((field) => productionGaps(field.statusHistory).length > 0);
+  console.log(
+    restarted.length === 0
+      ? "Ingen felt er startet igjen etter nedstengning."
+      : `Startet igjen etter nedstengning: ${restarted.map((field) => field.name).join(", ")}.`,
   );
 }
 

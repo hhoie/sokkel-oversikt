@@ -27,6 +27,7 @@ import { useMapSupport } from "../lib/map-support";
 import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
+import { CopyLink } from "./CopyLink";
 import { MapFrame } from "./MapFrame";
 import { MapSearch } from "./MapSearch";
 import { formatVolume } from "../lib/format";
@@ -66,6 +67,7 @@ interface DiscoveryMapProps {
   onToggleCategory: (id: string) => void;
   onOnlyCategory: (id: string) => void;
   onShowAllCategories: () => void;
+  shareHref: string;
 }
 
 function tipNode(title: string, sub: string): HTMLElement {
@@ -139,6 +141,7 @@ export function DiscoveryMap({
   onToggleCategory,
   onOnlyCategory,
   onShowAllCategories,
+  shareHref,
 }: DiscoveryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -383,7 +386,17 @@ export function DiscoveryMap({
           footer={<ShapeKey />}
         />
       }
-      card={selected ? <DiscoveryCard row={selected} shelf={shelf} floating={floating} onClose={() => onSelect(null)} /> : null}
+      card={
+        selected ? (
+          <DiscoveryCard
+            row={selected}
+            shelf={shelf}
+            floating={floating}
+            shareHref={shareHref}
+            onClose={() => onSelect(null)}
+          />
+        ) : null
+      }
     />
   );
 }
@@ -407,11 +420,13 @@ function DiscoveryCard({
   row,
   shelf,
   floating,
+  shareHref,
   onClose,
 }: {
   row: SizeUnit;
   shelf: ShelfYear | null;
   floating: boolean;
+  shareHref: string;
   onClose: () => void;
 }) {
   const severalMains = row.mainNames.length > 1;
@@ -431,13 +446,16 @@ function DiscoveryCard({
           </p>
           <h2 className="text-lg font-semibold text-ink">{row.name}</h2>
         </div>
-        <button
-          type="button"
-          className="rounded-md px-2 text-sm text-muted hover:bg-paper"
-          onClick={onClose}
-        >
-          Lukk
-        </button>
+        <div className="flex shrink-0 items-center">
+          <CopyLink href={shareHref} />
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-sm text-muted hover:bg-paper"
+            onClick={onClose}
+          >
+            Lukk
+          </button>
+        </div>
       </div>
       <dl className="mt-2 space-y-1 text-sm">
         <CardRow label="Funnår" value={String(row.year)} />

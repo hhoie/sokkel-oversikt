@@ -135,7 +135,7 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
   }, [points, placeNow]);
 
   return (
-    <article className="rounded-2xl border border-line bg-white p-4">
+    <article id="tidslinje" className="scroll-mt-6 rounded-2xl border border-line bg-white p-4">
       <h2 className="text-base font-semibold text-ink">Funnår og størrelse</h2>
       <p className="mb-2 text-sm text-muted">
         Logaritmisk skala. De største funnene har navn. Hold musen over en sirkel for å se resten.

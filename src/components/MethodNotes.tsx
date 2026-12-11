@@ -113,7 +113,8 @@ export function MethodNotes({
           <li>
             Produksjonsstart er datoen feltet først fikk statusen «i produksjon». Mangler den
             datoen, brukes 1. januar i første år med netto produksjon. Linjen slutter ved
-            nedstengning når dagens status er nedstengt, ellers ved i dag.
+            nedstengning når dagens status er nedstengt, ellers ved i dag. Var feltet stengt
+            og startet igjen, er den perioden et hull i linjen.
           </li>
           <li>
             Sokkeldirektoratet publiserer ikke prognoser for framtidig produksjon per felt.

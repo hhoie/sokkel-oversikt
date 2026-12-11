@@ -107,6 +107,15 @@ export interface DiscoveryFile {
 /** producing = i produksjon, shut-down = nedstengt, approved = godkjent for produksjon. */
 export type ProductionStatus = "producing" | "shut-down" | "approved";
 
+/** Én periode i feltets statushistorikk fra lag 7101. */
+export interface FieldStatusPeriod {
+  status: ProductionStatus;
+  /** YYYY-MM-DD. Null når kilden mangler dato. */
+  from: string | null;
+  /** YYYY-MM-DD. Null når perioden fortsatt varer. */
+  to: string | null;
+}
+
 /** Netto produksjon. Olje, NGL, kondensat og o.e. i mill Sm³. Gass i mrd Sm³. */
 export interface ProductionVolume {
   year: number;
@@ -128,6 +137,8 @@ export interface FieldProduction {
   start: string | null;
   /** Nedstengning, bare når dagens status er nedstengt. */
   shutdown: string | null;
+  /** Hele statushistorikken, eldste først. Mangler i eldre filer. */
+  statusHistory?: FieldStatusPeriod[];
   /** Opprinnelig utvinnbart, mill Sm³ o.e. Null når 2025-anslaget mangler. */
   recoverableOe: number | null;
   /** Gjenværende, mill Sm³ o.e. */
