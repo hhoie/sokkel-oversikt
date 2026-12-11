@@ -341,6 +341,7 @@ export function buildDiscoveries(
       year: discovery.year,
       area: normalizeArea(discovery.area),
       hc: hydrocarbonGroup(discovery.hc),
+      fieldId: discovery.fieldId,
     }))
     .sort((a, b) => a.id - b.id);
 

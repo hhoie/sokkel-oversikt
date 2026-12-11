@@ -11,6 +11,7 @@ interface AboutPageProps {
   reservesAsOf: string | null;
   production: ProductionNote | null;
   discoveryCount: number | null;
+  developedCount: number | null;
   sizes: { kind: "felt" | "funn" }[] | null;
   updatedAt: string | null;
   jump: { id: string; n: number } | null;
@@ -21,6 +22,7 @@ export function AboutPage({
   reservesAsOf,
   production,
   discoveryCount,
+  developedCount,
   sizes,
   updatedAt,
   jump,
@@ -68,6 +70,7 @@ export function AboutPage({
             reservesAsOf={reservesAsOf}
             production={production}
             discoveryCount={discoveryCount}
+            developedCount={developedCount}
             sizes={sizes}
           />
         </div>

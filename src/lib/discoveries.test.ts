@@ -88,6 +88,7 @@ test("felt blir én rad på det eldste hovedfunnet", () => {
   assert.deepEqual(row.mainNames, ["30/6-1 Oseberg"]);
   assert.equal(row.members.length, 3);
   assert.equal(built.discoveries.length, 3);
+  assert.ok(built.discoveries.every((item) => item.fieldId === 10));
 });
 
 test("to hovedfunn: eldste år, begge navn", () => {
@@ -140,6 +141,7 @@ test("funn uten felt summerer alle ressursklasser", () => {
   assert.equal(built.sizes[0].hc, "olje");
   assert.equal(built.sizes[0].area, "BARENTS SEA");
   assert.equal(built.heldOut.length, 0);
+  assert.equal(built.discoveries[0]?.fieldId, null);
 });
 
 test("inkludert i annet funn og funn uten tall får ingen størrelse", () => {

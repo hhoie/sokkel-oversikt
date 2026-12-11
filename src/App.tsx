@@ -25,6 +25,7 @@ import { shelfProductionOeMill, type ShelfYear } from "./lib/fun-facts";
 import { formatNumber, formatPercent, formatUpdated } from "./lib/format";
 import { GlossaryFactsProvider } from "./lib/glossary-facts";
 import { type MapFocus, type MapSearchHit, wellSearchItems } from "./lib/map-search";
+import { criticalDatasets, datasetsToStart, type DatasetId } from "./lib/load-plan";
 import { lifetimeRows, type Product } from "./lib/production";
 import { RESULT_GROUPS, resultOf } from "./lib/results";
 import { countByResult, summarize, topOperators, wellsPerYear } from "./lib/stats";
@@ -98,8 +99,49 @@ export default function App() {
   const [prodLocate, setProdLocate] = useState(0);
   const clearFindFocus = useCallback(() => setFindFocus(null), []);
   const clearProdLocate = useCallback(() => setProdLocate(0), []);
+  const [started, setStarted] = useState<ReadonlySet<DatasetId>>(
+    () => new Set(criticalDatasets(initialAddress.tab)),
+  );
+  const [mapReady, setMapReady] = useState(
+    () => initialAddress.tab !== "funn" && initialAddress.tab !== "bronn",
+  );
+  const releaseDeferred = useCallback(() => setMapReady(true), []);
+  const settled = useMemo(() => {
+    const next = new Set<DatasetId>();
+    if (data || error) next.add("wells");
+    if (discoveries || discoveryError) next.add("discoveries");
+    if (production || productionError) next.add("production");
+    return next;
+  }, [data, discoveries, discoveryError, error, production, productionError]);
 
   useEffect(() => {
+    const allowDeferred = mapReady || tab === "om" || tab === "produksjon";
+    const wanted = datasetsToStart(tab, settled, allowDeferred);
+    setStarted((current) => {
+      let changed = false;
+      const next = new Set(current);
+      for (const id of wanted) {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [mapReady, settled, tab]);
+
+  useEffect(() => {
+    if (mapReady || (tab !== "funn" && tab !== "bronn")) return;
+    const timer = window.setTimeout(() => setMapReady(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, [mapReady, tab]);
+
+  const wellsOn = started.has("wells");
+  const discoveriesOn = started.has("discoveries");
+  const productionOn = started.has("production");
+
+  useEffect(() => {
+    if (!wellsOn) return;
     const controller = new AbortController();
     fetch("/data/wellbores.json", { signal: controller.signal })
       .then((response) => {
@@ -112,6 +154,7 @@ export default function App() {
         const span = yearBounds(grouped);
         const spec = addressRef.current?.tab === "bronn" ? addressRef.current : null;
         setData(file);
+        performance.mark("sokkel:wells");
         setWellSpan(span);
         setYears(clampSpan(spec?.from ?? null, spec?.to ?? null, span));
         const well = spec ? matchWell(grouped, spec.well) : null;
@@ -127,9 +170,10 @@ export default function App() {
         setError("Fant ikke brønndata. Kjør npm run fetch-data og last siden på nytt.");
       });
     return () => controller.abort();
-  }, []);
+  }, [wellsOn]);
 
   useEffect(() => {
+    if (!discoveriesOn) return;
     const controller = new AbortController();
     fetch("/data/discoveries.json", { signal: controller.signal })
       .then((response) => {
@@ -143,6 +187,7 @@ export default function App() {
         const span = yearBounds(file.discoveries);
         const spec = addressRef.current?.tab === "funn" ? addressRef.current : null;
         setDiscoveries(file);
+        performance.mark("sokkel:discoveries");
         setFindSpan(span);
         setFindYears(clampSpan(spec?.from ?? null, spec?.to ?? null, span));
         if (!spec) return;
@@ -162,9 +207,10 @@ export default function App() {
         setDiscoveryError("Fant ikke funndata. Kjør npm run fetch-data og last siden på nytt.");
       });
     return () => controller.abort();
-  }, []);
+  }, [discoveriesOn]);
 
   useEffect(() => {
+    if (!productionOn) return;
     const controller = new AbortController();
     fetch("/data/production.json", { signal: controller.signal })
       .then((response) => {
@@ -178,6 +224,7 @@ export default function App() {
         const span = productionYearSpan(file);
         const spec = addressRef.current?.tab === "produksjon" ? addressRef.current : null;
         setProduction(file);
+        performance.mark("sokkel:production");
         setProdSpan(span);
         setProdYears(clampSpan(spec?.from ?? null, spec?.to ?? null, span));
         if (!spec) return;
@@ -193,7 +240,7 @@ export default function App() {
         setProductionError("Fant ikke produksjonsdata. Kjør npm run fetch-data og last siden på nytt.");
       });
     return () => controller.abort();
-  }, []);
+  }, [productionOn]);
 
   const wells = useMemo(() => (data ? groupWells(data.wells) : []), [data]);
 
@@ -494,48 +541,51 @@ export default function App() {
             </p>
           )}
 
-          {!error && (!data || !years) && (
-            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter letebrønner…</p>
-          )}
-
-          {data && years && (
+          {!error && (
             <>
-              <div className="border-b border-line bg-white">
-                <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-                  <Filters
-                    minYear={yearBounds(wells).min}
-                    maxYear={yearBounds(wells).max}
-                    years={years}
-                    onYears={setYears}
-                    area={area}
-                    onArea={setArea}
-                    summary={formatFilterSummary(
-                      `${formatNumber(shown.length)} brønner i utvalget`,
-                      activeCategoryLabels(hiddenResults, RESULT_GROUPS),
-                    )}
-                  />
+              {data && years && (
+                <div className="border-b border-line bg-white">
+                  <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+                    <Filters
+                      minYear={yearBounds(wells).min}
+                      maxYear={yearBounds(wells).max}
+                      years={years}
+                      onYears={setYears}
+                      area={area}
+                      onArea={setArea}
+                      summary={formatFilterSummary(
+                        `${formatNumber(shown.length)} brønner i utvalget`,
+                        activeCategoryLabels(hiddenResults, RESULT_GROUPS),
+                      )}
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <main className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6">
-                {data.source === "factpages-csv" && (
+                {data?.source === "factpages-csv" && (
                   <p className="rounded-xl bg-white px-4 py-2 text-sm text-muted ring-1 ring-line">
                     Kartpunktene kommer fra FactPages-CSV fordi API-et ikke svarte. Desimalgradene
                     er ofte ED50, ikke WGS84.
                   </p>
                 )}
-                <KpiCards
-                  total={stats.total}
-                  wellbores={stats.wellbores}
-                  discoveries={stats.discoveries}
-                  rate={stats.rate}
-                  operator={stats.top}
-                  operatorHint={naming === "current" ? "samlet per selskap" : "navn på boretidspunktet"}
-                />
-                <MethodLink anchor="tall-bronner" onOpen={openAbout} />
+                {data && years && (
+                  <>
+                    <KpiCards
+                      total={stats.total}
+                      wellbores={stats.wellbores}
+                      discoveries={stats.discoveries}
+                      rate={stats.rate}
+                      operator={stats.top}
+                      operatorHint={naming === "current" ? "samlet per selskap" : "navn på boretidspunktet"}
+                    />
+                    <MethodLink anchor="tall-bronner" onOpen={openAbout} />
+                  </>
+                )}
                 <MapBoundary>
                   <WellMap
                     wells={shown}
+                    dataReady={data != null && years != null}
                     selectedId={visibleSelection}
                     onSelect={setSelectedId}
                     area={area}
@@ -551,18 +601,21 @@ export default function App() {
                     }
                     onShowAllCategories={() => setHiddenResults(showAllCategories())}
                     shareHref={shareHref}
+                    onReady={releaseDeferred}
                   />
                 </MapBoundary>
-                <WellCharts
-                  years={yearPoints}
-                  wells={areaWells}
-                  operators={operators}
-                  naming={naming}
-                  onNaming={setNaming}
-                  results={RESULT_GROUPS.filter((group) => !hiddenResults.has(group.id)).map(
-                    (group) => group.id,
-                  )}
-                />
+                {data && years && (
+                  <WellCharts
+                    years={yearPoints}
+                    wells={areaWells}
+                    operators={operators}
+                    naming={naming}
+                    onNaming={setNaming}
+                    results={RESULT_GROUPS.filter((group) => !hiddenResults.has(group.id)).map(
+                      (group) => group.id,
+                    )}
+                  />
+                )}
               </main>
             </>
           )}
@@ -577,11 +630,7 @@ export default function App() {
             </p>
           )}
 
-          {!discoveryError && !discoveries && (
-            <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter funn…</p>
-          )}
-
-          {discoveries && findYears && (
+          {!discoveryError && (
             <DiscoveryPanel
               file={discoveries}
               wells={wells}
@@ -603,6 +652,7 @@ export default function App() {
               shareHref={shareHref}
               addressFocus={findFocus}
               onAddressFocusHandled={clearFindFocus}
+              onMapReady={releaseDeferred}
             />
           )}
         </ErrorBoundary>
@@ -648,6 +698,11 @@ export default function App() {
             wells={data ? wells : null}
             reservesAsOf={discoveries?.reservesAsOf ?? null}
             discoveryCount={discoveries?.discoveries.length ?? null}
+            developedCount={
+              discoveries == null
+                ? null
+                : discoveries.discoveries.filter((row) => row.fieldId != null).length
+            }
             sizes={discoveries?.sizes ?? null}
             production={
               production

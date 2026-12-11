@@ -29,10 +29,11 @@ import {
 } from "../lib/discovery-name";
 import type { CategoryItem } from "../lib/category-filter";
 import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
-import { useSearchFocus } from "../lib/map-focus";
+import { SEARCH_ZOOM, useSearchFocus } from "../lib/map-focus";
 import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
 import { trackLabel, type Well } from "../lib/wells";
 import { useMapSupport } from "../lib/map-support";
+import { useMapScene } from "../lib/use-map-scene";
 import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
@@ -46,6 +47,8 @@ const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
 interface WellMapProps {
   wells: Well[];
+  /** False til brønndataene er hentet. Kartet kan likevel starte bakgrunnen. */
+  dataReady: boolean;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   area: AreaId;
@@ -59,6 +62,7 @@ interface WellMapProps {
   onOnlyCategory: (id: string) => void;
   onShowAllCategories: () => void;
   shareHref: string;
+  onReady?: () => void;
 }
 
 function TrackResult({
@@ -139,6 +143,7 @@ function toCollection(wells: Well[]): FeatureCollection<Point> {
 
 export function WellMap({
   wells,
+  dataReady,
   selectedId,
   onSelect,
   area,
@@ -152,17 +157,32 @@ export function WellMap({
   onOnlyCategory,
   onShowAllCategories,
   shareHref,
+  onReady,
 }: WellMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   const onSelectRef = useRef(onSelect);
   const wellsRef = useRef(wells);
+  const dataReadyRef = useRef(dataReady);
+  dataReadyRef.current = dataReady;
   const [styleReady, setStyleReady] = useState(false);
+  const { sceneReady, arm, invalidate } = useMapScene();
   const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
   const markedId = useRef<string | null>(null);
-  const ready = styleReady && support === true;
+  const ready = sceneReady && support === true;
   useSearchFocus(mapRef, ready, area, fittedArea, focus, onFocusHandled);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const onFocusHandledRef = useRef(onFocusHandled);
+  onFocusHandledRef.current = onFocusHandled;
+  const toldReady = useRef(false);
+  useEffect(() => {
+    if (toldReady.current) return;
+    if (support !== false && !sceneReady) return;
+    toldReady.current = true;
+    onReadyRef.current?.();
+  }, [sceneReady, support]);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -310,6 +330,8 @@ export function WellMap({
         });
 
         addMaritimeBorders(map, "wells-hit");
+        performance.mark("sokkel:style");
+        if (dataReadyRef.current) arm(map, "wells");
         setStyleReady(true);
       });
     } catch (error) {
@@ -317,10 +339,14 @@ export function WellMap({
       throw error;
     }
 
-    return removeMap;
-  }, [support]);
+    return () => {
+      invalidate();
+      removeMap();
+    };
+  }, [arm, invalidate, support]);
 
   useEffect(() => {
+    if (!dataReady) return;
     const map = mapRef.current;
     const source = map?.getSource("wells") as GeoJSONSource | undefined;
     if (!map || !source) return;
@@ -334,7 +360,8 @@ export function WellMap({
       map.setFeatureState({ source: "wells", id: marked.name }, { selected: true });
       markedId.current = marked.name;
     }
-  }, [wells, selectedId, styleReady]);
+    arm(map, "wells");
+  }, [arm, dataReady, selectedId, styleReady, wells]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -347,8 +374,18 @@ export function WellMap({
       bounds.extend([well.lng, well.lat]);
     }
     fittedArea.current = area;
-    map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: 700 });
-  }, [area, focus, styleReady, wells]);
+    map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: sceneReady ? 700 : 0 });
+  }, [area, focus, sceneReady, styleReady, wells]);
+
+  useEffect(() => {
+    if (sceneReady || !dataReady || !focus || !styleReady) return;
+    if (focus.lng == null || focus.lat == null) return;
+    const map = mapRef.current;
+    if (!map) return;
+    fittedArea.current = area;
+    map.jumpTo({ center: [focus.lng, focus.lat], zoom: SEARCH_ZOOM });
+    onFocusHandledRef.current();
+  }, [area, dataReady, focus, sceneReady, styleReady]);
 
   const floating = support !== false;
   const cardClass = floating
@@ -358,6 +395,7 @@ export function WellMap({
   return (
     <MapFrame
       unavailable={support === false}
+      loading={support !== false && !sceneReady}
       canvas={
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />

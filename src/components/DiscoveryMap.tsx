@@ -22,8 +22,9 @@ import {
 } from "../lib/discoveries";
 import { addMaritimeBorders } from "../lib/map-borders";
 import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
-import { useSearchFocus } from "../lib/map-focus";
+import { SEARCH_ZOOM, useSearchFocus } from "../lib/map-focus";
 import { useMapSupport } from "../lib/map-support";
+import { useMapScene } from "../lib/use-map-scene";
 import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
@@ -53,6 +54,8 @@ const RING_RADIUS = 30.5;
 
 interface DiscoveryMapProps {
   rows: SizeUnit[];
+  /** False til funndataene er hentet. Kartet kan likevel starte bakgrunnen. */
+  dataReady: boolean;
   measure: SizeMeasure;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -68,6 +71,7 @@ interface DiscoveryMapProps {
   onOnlyCategory: (id: string) => void;
   onShowAllCategories: () => void;
   shareHref: string;
+  onReady?: () => void;
 }
 
 function tipNode(title: string, sub: string): HTMLElement {
@@ -127,6 +131,7 @@ function toCollection(rows: SizeUnit[], measure: SizeMeasure): FeatureCollection
 
 export function DiscoveryMap({
   rows,
+  dataReady,
   measure,
   selectedId,
   onSelect,
@@ -142,18 +147,33 @@ export function DiscoveryMap({
   onOnlyCategory,
   onShowAllCategories,
   shareHref,
+  onReady,
 }: DiscoveryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRef = useRef(onSelect);
   const rowsRef = useRef(rows);
+  const dataReadyRef = useRef(dataReady);
+  dataReadyRef.current = dataReady;
   const measureRef = useRef(measure);
   const [mapEpoch, setMapEpoch] = useState(0);
+  const { sceneReady, arm, invalidate } = useMapScene();
   const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
   const markedId = useRef<string | null>(null);
-  const ready = mapEpoch > 0 && support === true;
+  const ready = sceneReady && support === true;
   useSearchFocus(mapRef, ready, area, fittedArea, focus, onFocusHandled);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const onFocusHandledRef = useRef(onFocusHandled);
+  onFocusHandledRef.current = onFocusHandled;
+  const toldReady = useRef(false);
+  useEffect(() => {
+    if (toldReady.current) return;
+    if (support !== false && !sceneReady) return;
+    toldReady.current = true;
+    onReadyRef.current?.();
+  }, [sceneReady, support]);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -311,6 +331,8 @@ export function DiscoveryMap({
         });
 
         addMaritimeBorders(map, "discoveries-hit");
+        performance.mark("sokkel:style");
+        if (dataReadyRef.current) arm(map, "discoveries");
         setMapEpoch((epoch) => epoch + 1);
       });
     } catch (error) {
@@ -318,10 +340,14 @@ export function DiscoveryMap({
       throw error;
     }
 
-    return removeMap;
-  }, [support]);
+    return () => {
+      invalidate();
+      removeMap();
+    };
+  }, [arm, invalidate, support]);
 
   useEffect(() => {
+    if (!dataReady) return;
     const map = mapRef.current;
     const source = map?.getSource("discoveries") as GeoJSONSource | undefined;
     if (!map || !source) return;
@@ -335,7 +361,8 @@ export function DiscoveryMap({
       map.setFeatureState({ source: "discoveries", id: marked.id }, { selected: true });
       markedId.current = marked.id;
     }
-  }, [rows, measure, selectedId, mapEpoch]);
+    arm(map, "discoveries");
+  }, [arm, dataReady, mapEpoch, measure, rows, selectedId]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -350,14 +377,25 @@ export function DiscoveryMap({
       bounds.extend([row.lng, row.lat]);
     }
     fittedArea.current = area;
-    map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: 700 });
-  }, [area, focus, mapEpoch, measure, rows]);
+    map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: sceneReady ? 700 : 0 });
+  }, [area, focus, mapEpoch, measure, rows, sceneReady]);
+
+  useEffect(() => {
+    if (sceneReady || !dataReady || !focus || mapEpoch === 0) return;
+    if (focus.lng == null || focus.lat == null) return;
+    const map = mapRef.current;
+    if (!map) return;
+    fittedArea.current = area;
+    map.jumpTo({ center: [focus.lng, focus.lat], zoom: SEARCH_ZOOM });
+    onFocusHandledRef.current();
+  }, [area, dataReady, focus, mapEpoch, sceneReady]);
 
   const floating = support !== false;
 
   return (
     <MapFrame
       unavailable={support === false}
+      loading={support !== false && !sceneReady}
       canvas={
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />
@@ -403,13 +441,13 @@ export function DiscoveryMap({
 
 function ShapeKey() {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-0.5 border-t border-line px-2 py-1 text-[11px] text-ink">
-      <span className="flex items-center gap-1.5">
-        <span className="h-3 w-3 rounded-full border-2 border-ink" />
+    <div className="space-y-0.5 border-t border-line px-1.5 py-1 text-[11px] text-ink">
+      <span className="flex items-center gap-1.5 whitespace-nowrap">
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-ink" />
         Felt
       </span>
-      <span className="flex items-center gap-1.5">
-        <span className="h-3 w-3 rounded-full border border-dashed border-ink" />
+      <span className="flex items-center gap-1.5 whitespace-nowrap">
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-dashed border-ink" />
         Funn, ikke bygget ut
       </span>
     </div>

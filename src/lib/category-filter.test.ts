@@ -116,6 +116,10 @@ test("antall funn er 651 når alle kategorier er på", () => {
   const file = JSON.parse(readFileSync(join(root, "public/data/discoveries.json"), "utf8")) as DiscoveryFile;
   const rows = file.discoveries;
   assert.equal(rows.length, 651);
+  assert.equal(rows.filter((row) => row.fieldId != null).length, 348);
+  assert.equal(file.sizes.length, 218);
+  assert.equal(file.sizes.filter((row) => row.kind === "felt").length, 137);
+  assert.equal(file.sizes.filter((row) => row.kind === "funn").length, 81);
   assert.equal(
     applyCategoryFilter(rows, showAllCategories(), (row) => discoveryCategory(row.hc)).length,
     651,

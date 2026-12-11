@@ -73,7 +73,8 @@ export function MapSearch({ items, onPick, label, placeholder }: MapSearchProps)
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={shown && hits[active] ? `${listId}-${active}` : undefined}
-        className="w-full rounded-xl border border-line bg-white/95 px-3 py-1.5 text-base text-ink shadow-sm outline-none placeholder:text-muted sm:text-sm"
+        className="box-border max-w-full rounded-xl border border-line bg-white/95 px-3 py-1.5 text-base text-ink shadow-sm outline-none placeholder:text-muted sm:text-sm"
+        style={{ width: `min(100%, calc(${placeholder.length}ch + 1.5rem))` }}
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Filters } from "./Filters";
 import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
@@ -24,7 +24,7 @@ import {
   measureOf,
   type SizeMeasure,
 } from "../lib/discoveries";
-import { formatNumber, formatVolume } from "../lib/format";
+import { formatNumber, formatVolume, formatWholePercent } from "../lib/format";
 import type { ShelfYear } from "../lib/fun-facts";
 import { type MapFocus, type MapSearchHit, sizeSearchItems } from "../lib/map-search";
 import type { Well } from "../lib/wells";
@@ -33,14 +33,14 @@ import type { DiscoveryFile, FieldProduction, SizeUnit } from "../types";
 const CATEGORY_IDS = DISCOVERY_CATEGORIES.map((group) => group.id);
 
 interface DiscoveryPanelProps {
-  file: DiscoveryFile;
+  file: DiscoveryFile | null;
   wells: Well[];
   fields: FieldProduction[];
   productionReady: boolean;
   onOpenAbout: (anchor: MethodAnchor) => void;
   onOpenWell: (wellId: string) => void;
   shelf: ShelfYear | null;
-  years: [number, number];
+  years: [number, number] | null;
   onYears: (next: [number, number]) => void;
   area: AreaId;
   onArea: (next: AreaId) => void;
@@ -53,6 +53,7 @@ interface DiscoveryPanelProps {
   shareHref: string;
   addressFocus: MapFocus | null;
   onAddressFocusHandled: () => void;
+  onMapReady?: () => void;
 }
 
 export function DiscoveryPanel({
@@ -76,30 +77,30 @@ export function DiscoveryPanel({
   shareHref,
   addressFocus,
   onAddressFocusHandled,
+  onMapReady,
 }: DiscoveryPanelProps) {
-  const bounds = useMemo(() => yearBounds(file.discoveries), [file]);
+  const bounds = useMemo(
+    () => (file ? yearBounds(file.discoveries) : { min: 1966, max: 2026 }),
+    [file],
+  );
   const [query, setQuery] = useState("");
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const focusToken = useRef(0);
 
-  useEffect(() => {
-    if (!addressFocus) return;
-    setFocus(addressFocus);
-    onAddressFocusHandled();
-  }, [addressFocus, onAddressFocusHandled]);
+  const activeFocus = focus ?? addressFocus;
 
-  const inView = useMemo(
-    () => file.discoveries.filter((row) => inSelection(row.year, row.area, years, area)),
-    [file, years, area],
-  );
+  const inView = useMemo(() => {
+    if (!file || !years) return [];
+    return file.discoveries.filter((row) => inSelection(row.year, row.area, years, area));
+  }, [file, years, area]);
   const counted = useMemo(
     () => applyCategoryFilter(inView, hiddenHc, (row) => discoveryCategory(row.hc)),
     [inView, hiddenHc],
   );
-  const sizedAll = useMemo(
-    () => file.sizes.filter((row) => inSelection(row.year, row.area, years, area)),
-    [file, years, area],
-  );
+  const sizedAll = useMemo(() => {
+    if (!file || !years) return [];
+    return file.sizes.filter((row) => inSelection(row.year, row.area, years, area));
+  }, [file, years, area]);
   const sized = useMemo(
     () => applyCategoryFilter(sizedAll, hiddenHc, (row) => discoveryCategory(row.hc)),
     [sizedAll, hiddenHc],
@@ -117,8 +118,8 @@ export function DiscoveryPanel({
   const visibleSelection = sized.some((row) => row.id === selectedId) ? selectedId : null;
   const visibleSizeIds = useMemo(() => new Set(sized.map((row) => row.id)), [sized]);
   const searchItems = useMemo(
-    () => sizeSearchItems(file.sizes, visibleSizeIds),
-    [file.sizes, visibleSizeIds],
+    () => (file ? sizeSearchItems(file.sizes, visibleSizeIds) : []),
+    [file, visibleSizeIds],
   );
   const legend = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -134,6 +135,7 @@ export function DiscoveryPanel({
   }, [sizedAll, measure, inView]);
   const fieldCount = sized.filter((row) => row.kind === "felt").length;
   const undevelopedCount = sized.filter((row) => row.kind === "funn").length;
+  const developed = counted.filter((row) => row.fieldId != null).length;
   const sumOe = sized.reduce((sum, row) => sum + row.oe, 0);
   const largest = ranked[0] ?? null;
   const labeled = new Set(ranked.slice(0, 10).map((row) => row.id));
@@ -155,6 +157,7 @@ export function DiscoveryPanel({
 
   return (
     <>
+      {file && years && (
       <div className="border-b border-line bg-white">
         <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
           <Filters
@@ -191,14 +194,17 @@ export function DiscoveryPanel({
           </Filters>
         </div>
       </div>
+      )}
 
       <main className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-6">
-        {file.source === "factpages-csv" && (
+        {file?.source === "factpages-csv" && (
           <p className="rounded-xl bg-white px-4 py-2 text-sm text-muted ring-1 ring-line">
             Koordinatene kommer fra FactPages-CSV fordi API-et ikke svarte. Desimalgradene er
             ofte ED50, ikke WGS84.
           </p>
         )}
+        {file && years && (
+        <>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Nøkkeltall">
           <Kpi
             label="Antall funn"
@@ -208,15 +214,15 @@ export function DiscoveryPanel({
           <Kpi
             label={
               <>
-                Med størrelse
+                Bygget ut
                 <TermInfo
-                  text="Funn som er bygget ut sammen, har én størrelse for hele feltet, så feltet telles én gang. Funn som ikke er bygget ut, har eget anslag. Resten av funnene inngår i et felt eller mangler anslag."
-                  label="med størrelse"
+                  text="Et funn er bygget ut når det inngår i et felt som produserer, er godkjent for produksjon eller har vært i produksjon. Resten er funn som er under vurdering, for små eller ikke lønnsomme."
+                  label="bygget ut"
                 />
               </>
             }
-            value={formatNumber(sized.length)}
-            hint={`${formatNumber(fieldCount)} felt og ${formatNumber(undevelopedCount)} funn som ikke er bygget ut`}
+            value={counted.length === 0 ? "–" : formatWholePercent(developed / counted.length)}
+            hint={`${formatNumber(developed)} av ${formatNumber(counted.length)} funn er blitt en del av et felt`}
           />
           <Kpi
             label={
@@ -247,9 +253,16 @@ export function DiscoveryPanel({
           />
         </section>
         <MethodLink anchor="tall-funn" onOpen={onOpenAbout} />
+        <p className="text-sm text-muted">
+          Vist på kartet: {formatNumber(sized.length)} ({formatNumber(fieldCount)} felt og{" "}
+          {formatNumber(undevelopedCount)} funn som ikke er bygget ut)
+        </p>
+        </>
+        )}
         <MapBoundary>
           <DiscoveryMap
             rows={sized}
+            dataReady={file != null && years != null}
             measure={measure}
             selectedId={visibleSelection}
             onSelect={onSelect}
@@ -257,16 +270,22 @@ export function DiscoveryPanel({
             shelf={shelf}
             searchItems={searchItems}
             onSearchPick={pickSize}
-            focus={focus}
-            onFocusHandled={() => setFocus(null)}
+            focus={activeFocus}
+            onFocusHandled={() => {
+              setFocus(null);
+              onAddressFocusHandled();
+            }}
             legend={legend}
             hiddenCategories={hiddenHc}
             onToggleCategory={(id) => onHiddenHc((current) => toggleCategory(current, id))}
             onOnlyCategory={(id) => onHiddenHc(onlyCategory(id, CATEGORY_IDS))}
             onShowAllCategories={() => onHiddenHc(showAllCategories())}
             shareHref={shareHref}
+            onReady={onMapReady}
           />
         </MapBoundary>
+        {file && years && (
+        <>
         <FinderList
           rows={sizedAll}
           wells={wells}
@@ -286,6 +305,8 @@ export function DiscoveryPanel({
             onSelect={onSelect}
           />
         </div>
+        </>
+        )}
       </main>
     </>
   );

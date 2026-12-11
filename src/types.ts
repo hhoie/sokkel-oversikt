@@ -38,12 +38,14 @@ export interface WellFile {
 /** Hydrokarbontype på et funn. Uten registrert type er den uten-type. */
 export type HydrocarbonGroup = "olje" | "gass" | "olje-gass" | "uten-type";
 
-/** Et funn som bare brukes til å telle «antall funn». */
+/** Et funn som bare brukes til å telle «antall funn» og «bygget ut». */
 export interface DiscoveryCount {
   id: number;
   year: number;
   area: string;
   hc: HydrocarbonGroup;
+  /** fldNpdidField. Satt når funnet inngår i et felt. */
+  fieldId: number | null;
 }
 
 export interface SizeMember {

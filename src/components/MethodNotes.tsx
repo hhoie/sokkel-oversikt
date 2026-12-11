@@ -1,4 +1,4 @@
-import { formatNumber, formatPercent, formatShortDate } from "../lib/format";
+import { formatNumber, formatPercent, formatShortDate, formatWholePercent } from "../lib/format";
 import { monthName } from "../lib/production";
 import { explorationCounts, type Well } from "../lib/wells";
 
@@ -39,12 +39,14 @@ export function MethodNotes({
   reservesAsOf,
   production,
   discoveryCount,
+  developedCount,
   sizes,
 }: {
   wells: Well[] | null;
   reservesAsOf: string | null;
   production: ProductionNote | null;
   discoveryCount: number | null;
+  developedCount: number | null;
   sizes: { kind: "felt" | "funn" }[] | null;
 }) {
   return (
@@ -60,18 +62,21 @@ export function MethodNotes({
       <section id="tall-funn" className="scroll-mt-6">
         <h3 className="text-base font-semibold text-ink">Funn</h3>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
-          {wells && discoveryCount != null && sizes != null && (
+          {wells && discoveryCount != null && developedCount != null && sizes != null && (
             <li>
-              Funnbrønner, antall funn og med størrelse teller ulike ting. Funnbrønner er
-              letebrønner som påviste et nytt funn:{" "}
+              Funnbrønner, antall funn, bygget ut og vist på kartet teller ulike ting. Funnbrønner
+              er letebrønner som påviste et nytt funn:{" "}
               {formatNumber(explorationCounts(wells).discoveries)}. Flere funn i samme brønn
               teller som én brønn. Antall funn er alle funn registrert hos Sodir, også fra andre
-              brønntyper: {formatNumber(discoveryCount)}. Med størrelse er{" "}
-              {formatNumber(sizes.length)}:{" "}
+              brønntyper: {formatNumber(discoveryCount)}. Bygget ut er andelen som inngår i et
+              felt:{" "}
+              {discoveryCount === 0 ? "–" : formatWholePercent(developedCount / discoveryCount)}.{" "}
+              {formatNumber(developedCount)} av {formatNumber(discoveryCount)} funn er blitt en del
+              av et felt. Vist på kartet er {formatNumber(sizes.length)} (
               {formatNumber(sizes.filter((row) => row.kind === "felt").length)} felt og{" "}
               {formatNumber(sizes.filter((row) => row.kind === "funn").length)} funn som ikke er
-              bygget ut. Funn som er bygget ut sammen, har én størrelse for hele feltet, så feltet
-              telles én gang.
+              bygget ut). Funn som er bygget ut sammen, vises som ett felt, så feltet telles én
+              gang.
             </li>
           )}
           <li>

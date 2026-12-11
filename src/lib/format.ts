@@ -17,6 +17,16 @@ export function formatPercent(value: number): string {
   return percentFormat.format(value);
 }
 
+const wholePercentFormat = new Intl.NumberFormat("nb-NO", {
+  style: "percent",
+  maximumFractionDigits: 0,
+});
+
+/** Andel uten desimal, som «53 %». */
+export function formatWholePercent(value: number): string {
+  return wholePercentFormat.format(value);
+}
+
 const volumeFormat = new Intl.NumberFormat("nb-NO", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,

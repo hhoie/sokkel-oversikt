@@ -15,7 +15,13 @@ import {
   type TreemapNode,
 } from "recharts";
 import { AREA_OPTIONS, areaLabel, type AreaId } from "../lib/areas";
+import { fieldsInYear, mobileYearRows, tipAmount, tipHeading } from "../lib/chart-tip";
 import { formatNumber, formatPercent, formatShortDate, formatVolume } from "../lib/format";
+import {
+  estimateReserveLabelWidth,
+  reserveLabelAnchor,
+  visibleReserveTicks,
+} from "../lib/reserve-axis";
 import {
   AREA_COLORS,
   OTHER_FIELDS_COLOR,
@@ -39,12 +45,21 @@ import {
   yearFraction,
   type Product,
   type ReserveBar,
+  type ShelfPoint,
   type StackFieldAmount,
   type StackPoint,
   type StackSeries,
 } from "../lib/production";
 import { shelfProductionOeMill } from "../lib/fun-facts";
 import type { FieldProduction, ProductionFile } from "../types";
+import {
+  CompactTip,
+  TipFigures,
+  useNarrowChart,
+  usePinnedYear,
+  YearClickCatch,
+  YearMark,
+} from "./ChartTip";
 import { CopyLink } from "./CopyLink";
 import { Filters } from "./Filters";
 import { MethodLink, type MethodAnchor } from "./MethodNotes";
@@ -258,41 +273,7 @@ export function ProductionPanel({
               Netto olje (mill Sm³) og netto gass (mrd Sm³) for feltene i utvalget. De to enhetene
               er like store som oljeekvivalenter. NGL og kondensat ligger utenfor linjene.
             </p>
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={shelf} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#e6eef2" />
-                  <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
-                  <YAxis
-                    tick={{ fontSize: 12, fill: "#5c6b7a" }}
-                    width={48}
-                    tickFormatter={(value) => formatNumber(Number(value))}
-                  />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(value, name) => [formatVolume(Number(value ?? 0)), String(name)]}
-                    labelFormatter={(label) => `År ${label}`}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line
-                    type="linear"
-                    dataKey="oil"
-                    name="Olje"
-                    stroke="#E69F00"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                  <Line
-                    type="linear"
-                    dataKey="gas"
-                    name="Gass"
-                    stroke="#0072B2"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            <OilGasChart points={shelf} />
           </article>
         </section>
 
@@ -417,6 +398,9 @@ function YearStack({
   const othersListId = useId();
   const [isolatedKey, setIsolatedKey] = useState<string | null>(null);
   const [othersOpen, setOthersOpen] = useState(false);
+  const [restYear, setRestYear] = useState<number | null>(null);
+  const narrow = useNarrowChart();
+  const { rootRef, year, onChartClick, clear } = usePinnedYear(narrow);
   const isolated = series.some((item) => item.key === isolatedKey) ? isolatedKey : null;
   const showOthers = othersOpen && others.length > 0;
   const drawn = isolated ? series.filter((item) => item.key === isolated) : series;
@@ -424,10 +408,20 @@ function YearStack({
     if (!isolated) return { year: point.year, ...point.values };
     return { year: point.year, [isolated]: point.values[isolated] ?? 0 };
   });
+  const pinned = year == null ? undefined : points.find((point) => point.year === year);
+  const restOpen = restYear === year && year != null;
 
   useEffect(() => {
     if (isolatedKey && !series.some((item) => item.key === isolatedKey)) setIsolatedKey(null);
   }, [isolatedKey, series]);
+
+  useEffect(() => {
+    if (year != null && !points.some((point) => point.year === year)) clear();
+  }, [points, year, clear]);
+
+  useEffect(() => {
+    if (year == null) setRestYear(null);
+  }, [year]);
 
   function onLegend(key: string) {
     if (key === "other") {
@@ -441,9 +435,14 @@ function YearStack({
 
   return (
     <>
-      <div className="h-96">
+      <div ref={rootRef}>
+        <div className="h-96">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+          <AreaChart
+            data={data}
+            margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+            onClick={onChartClick}
+          >
             <CartesianGrid vertical={false} stroke="#e6eef2" />
             <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
             <YAxis
@@ -451,30 +450,34 @@ function YearStack({
               width={48}
               tickFormatter={(value) => formatNumber(Number(value))}
             />
-            <Tooltip
-              content={(props) => (
-                <StackTip
-                  active={props.active}
-                  label={
-                    typeof props.label === "number" || typeof props.label === "string"
-                      ? props.label
-                      : undefined
-                  }
-                  payload={props.payload?.map((item) => ({
-                    name: item.name == null ? undefined : String(item.name),
-                    value: Number(item.value ?? 0),
-                    color: typeof item.color === "string" ? item.color : undefined,
-                    dataKey:
-                      typeof item.dataKey === "string" || typeof item.dataKey === "number"
-                        ? item.dataKey
-                        : undefined,
-                  }))}
-                  unit={unit}
-                  series={series}
-                  points={points}
-                />
-              )}
-            />
+            {narrow ? (
+              <YearClickCatch />
+            ) : (
+              <Tooltip
+                cursor={{ stroke: "#142033", strokeWidth: 1 }}
+                content={(props) => (
+                  <StackTip
+                    active={props.active}
+                    label={
+                      typeof props.label === "number" || typeof props.label === "string"
+                        ? props.label
+                        : undefined
+                    }
+                    payload={props.payload?.map((item) => ({
+                      name: item.name == null ? undefined : String(item.name),
+                      value: Number(item.value ?? 0),
+                      dataKey:
+                        typeof item.dataKey === "string" || typeof item.dataKey === "number"
+                          ? item.dataKey
+                          : undefined,
+                    }))}
+                    unit={unit}
+                    series={series}
+                    points={points}
+                  />
+                )}
+              />
+            )}
             {drawn.map((item) => (
               <Area
                 key={item.key}
@@ -487,8 +490,21 @@ function YearStack({
                 fillOpacity={item.key === "other" ? 0.55 : 0.9}
               />
             ))}
+            {narrow && <YearMark year={year} />}
           </AreaChart>
         </ResponsiveContainer>
+        </div>
+        {narrow && pinned && (
+          <MobileYearTip
+            year={pinned.year}
+            unit={unit}
+            series={drawn}
+            point={pinned}
+            splitOthers={isolated == null}
+            restOpen={restOpen}
+            onToggleRest={() => setRestYear((current) => (current === pinned.year ? null : pinned.year))}
+          />
+        )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
         {isolated && (
@@ -557,19 +573,18 @@ function StackTip({
   points,
 }: {
   active?: boolean;
-  payload?: ReadonlyArray<{ name?: string; value?: number; color?: string; dataKey?: string | number }>;
+  payload?: ReadonlyArray<{ name?: string; value?: number; dataKey?: string | number }>;
   label?: string | number;
   unit: string;
   series: { key: string; name: string }[];
   points: StackPoint[];
 }) {
-  if (!active || !payload || payload.length === 0) return null;
+  if (!active || !payload || payload.length === 0 || label == null) return null;
   const rows = payload
     .map((item) => ({
       key: String(item.dataKey ?? item.name ?? ""),
       name: item.name ?? series.find((entry) => entry.key === String(item.dataKey))?.name ?? "",
       value: Number(item.value ?? 0),
-      color: item.color ?? OTHER_FIELDS_COLOR,
     }))
     .filter((row) => row.value > 0)
     .sort((a, b) => b.value - a.value);
@@ -579,37 +594,151 @@ function StackTip({
   const topOthers = yearOthers.slice(0, 5);
   const restOthers = yearOthers.length - topOthers.length;
   return (
-    <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm shadow-sm">
-      <p className="font-medium text-ink">{label}</p>
-      <ul className="mt-1 space-y-0.5">
-        {rows.map((row) => (
-          <li key={row.key}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="inline-flex items-center gap-1.5 text-ink">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
-                {row.name}
-              </span>
-              <span className="tabular-nums text-muted">
-                {formatVolume(row.value)} {unit} · {formatPercent(row.value / total)}
-              </span>
-            </div>
-            {row.key === "other" && topOthers.length > 0 && (
-              <ul className="mt-0.5 ml-3.5 space-y-0.5">
-                {topOthers.map((field) => (
-                  <li key={field.id} className="flex items-baseline justify-between gap-3">
-                    <span className="text-ink">{field.name}</span>
-                    <span className="tabular-nums text-muted">
-                      {formatVolume(field.value)} {unit} · {formatPercent(field.value / total)}
-                    </span>
-                  </li>
-                ))}
-                {restOthers > 0 && <li className="text-muted">+ {formatNumber(restOthers)} andre</li>}
-              </ul>
+    <CompactTip heading={tipHeading(label, unit)}>
+      {rows.map((row) => (
+        <li key={row.key}>
+          <TipFigures name={row.name} amount={tipAmount(row.value, total, formatVolume)} />
+          {row.key === "other" && topOthers.length > 0 && (
+            <ul className="mt-0.5 ml-3 space-y-0.5">
+              {topOthers.map((field) => (
+                <li key={field.id}>
+                  <TipFigures name={field.name} amount={tipAmount(field.value, total, formatVolume)} />
+                </li>
+              ))}
+              {restOthers > 0 && <li className="text-muted">+ {formatNumber(restOthers)} andre</li>}
+            </ul>
+          )}
+        </li>
+      ))}
+    </CompactTip>
+  );
+}
+
+function MobileYearTip({
+  year,
+  unit,
+  series,
+  point,
+  splitOthers,
+  restOpen,
+  onToggleRest,
+}: {
+  year: number;
+  unit: string;
+  series: { key: string; name: string }[];
+  point: StackPoint;
+  splitOthers: boolean;
+  restOpen: boolean;
+  onToggleRest: () => void;
+}) {
+  const fields = fieldsInYear(series, point.values, splitOthers ? point.others : []);
+  const { shown, rest, restSum, total } = mobileYearRows(fields);
+  return (
+    <CompactTip heading={tipHeading(year, unit)} docked>
+      {shown.map((field) => (
+        <li key={field.key}>
+          <TipFigures name={field.name} amount={tipAmount(field.value, total, formatVolume)} />
+        </li>
+      ))}
+      {rest.length > 0 && (
+        <li>
+          <button
+            type="button"
+            className="block w-full rounded-sm py-0.5 text-left hover:bg-paper"
+            aria-expanded={restOpen}
+            onClick={onToggleRest}
+          >
+            <TipFigures name="Andre felt" amount={tipAmount(restSum, total, formatVolume)} />
+          </button>
+          {restOpen && (
+            <ul className="mt-0.5 max-h-48 space-y-0.5 overflow-y-auto pl-3">
+              {rest.map((field) => (
+                <li key={field.key}>
+                  <TipFigures name={field.name} amount={tipAmount(field.value, total, formatVolume)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      )}
+    </CompactTip>
+  );
+}
+
+function OilGasChart({ points }: { points: ShelfPoint[] }) {
+  const narrow = useNarrowChart();
+  const { rootRef, year, onChartClick, clear } = usePinnedYear(narrow);
+  const pinned = year == null ? undefined : points.find((point) => point.year === year);
+
+  useEffect(() => {
+    if (year != null && !points.some((point) => point.year === year)) clear();
+  }, [points, year, clear]);
+
+  return (
+    <div ref={rootRef}>
+      <div className="h-80">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart
+            data={points}
+            margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+            onClick={onChartClick}
+          >
+            <CartesianGrid vertical={false} stroke="#e6eef2" />
+            <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
+            <YAxis
+              tick={{ fontSize: 12, fill: "#5c6b7a" }}
+              width={48}
+              tickFormatter={(value) => formatNumber(Number(value))}
+            />
+            {narrow ? (
+              <YearClickCatch />
+            ) : (
+              <Tooltip
+                cursor={{ stroke: "#142033", strokeWidth: 1 }}
+                content={(props) => {
+                  if (!props.active) return null;
+                  const row = props.payload?.[0]?.payload as ShelfPoint | undefined;
+                  if (!row) return null;
+                  return <OilGasTip year={row.year} oil={row.oil} gas={row.gas} />;
+                }}
+              />
             )}
-          </li>
-        ))}
-      </ul>
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            <Line type="linear" dataKey="oil" name="Olje" stroke="#E69F00" strokeWidth={2} dot={false} />
+            <Line type="linear" dataKey="gas" name="Gass" stroke="#0072B2" strokeWidth={2} dot={false} />
+            {narrow && <YearMark year={year} />}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      {narrow && pinned && <OilGasTip year={pinned.year} oil={pinned.oil} gas={pinned.gas} docked />}
     </div>
+  );
+}
+
+function OilGasTip({
+  year,
+  oil,
+  gas,
+  docked = false,
+}: {
+  year: number;
+  oil: number;
+  gas: number;
+  docked?: boolean;
+}) {
+  const lines = [
+    { key: "oil", name: "Olje", value: oil },
+    { key: "gas", name: "Gass", value: gas },
+  ].filter((line) => line.value > 0);
+  const total = lines.reduce((sum, line) => sum + line.value, 0);
+  return (
+    <CompactTip heading={tipHeading(year, "mill Sm³ o.e.")} docked={docked}>
+      {lines.map((line) => (
+        <li key={line.key}>
+          <TipFigures name={line.name} amount={tipAmount(line.value, total, formatVolume)} />
+        </li>
+      ))}
+    </CompactTip>
   );
 }
 
@@ -926,7 +1055,9 @@ function FieldCurve({
 
 const PRODUCED_COLOR = "#0c3d4e";
 const REMAINING_COLOR = "#c5dbe3";
-const RESERVE_COLUMNS = "grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)]";
+/** Under 600 px ligger feltnavnet over stolpen, så stolpen og aksen får hele bredden. */
+const RESERVE_COLUMNS =
+  "grid-cols-1 min-[600px]:grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)]";
 
 const SLEIPNER_BAR_NOTE =
   "Gass fra Sleipner Vest og Gungne prosesseres og selges via Sleipner Øst. Feltene vises samlet fordi produksjonen er ført på tvers av dem.";
@@ -961,10 +1092,76 @@ function reserveAxis(max: number): { domain: number; ticks: number[] } {
   return { domain: ticks[ticks.length - 1] || max, ticks };
 }
 
+function sameWidths(left: ReadonlyMap<number, number>, right: ReadonlyMap<number, number>): boolean {
+  if (left.size !== right.size) return false;
+  for (const [tick, width] of right) {
+    if (left.get(tick) !== width) return false;
+  }
+  return true;
+}
+
+function measureReserveLabels(track: HTMLElement, ticks: readonly number[]): Map<number, number> {
+  const style = getComputedStyle(track);
+  const probe = document.createElement("span");
+  probe.style.position = "absolute";
+  probe.style.visibility = "hidden";
+  probe.style.whiteSpace = "nowrap";
+  probe.style.fontSize = style.fontSize;
+  probe.style.fontFamily = style.fontFamily;
+  probe.style.fontWeight = style.fontWeight;
+  probe.style.letterSpacing = style.letterSpacing;
+  probe.style.fontVariantNumeric = "tabular-nums";
+  document.body.appendChild(probe);
+  try {
+    const widths = new Map<number, number>();
+    for (const tick of ticks) {
+      probe.textContent = formatNumber(tick);
+      widths.set(tick, Math.ceil(probe.getBoundingClientRect().width));
+    }
+    return widths;
+  } finally {
+    probe.remove();
+  }
+}
+
 function ReserveChart({ bars }: { bars: ReserveBar[] }) {
   const [hoverId, setHoverId] = useState<number | null>(null);
   const max = Math.max(...bars.map((bar) => bar.recoverable));
-  const { domain, ticks } = reserveAxis(max);
+  const { domain, ticks } = useMemo(() => reserveAxis(max), [max]);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [axisMeasure, setAxisMeasure] = useState<{ width: number; labels: ReadonlyMap<number, number> }>({
+    width: -1,
+    labels: new Map(),
+  });
+
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const apply = () => {
+      const width = Math.floor(track.getBoundingClientRect().width);
+      const labels = measureReserveLabels(track, ticks);
+      setAxisMeasure((current) =>
+        current.width === width && sameWidths(current.labels, labels) ? current : { width, labels },
+      );
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [ticks]);
+
+  const shown = useMemo(
+    () =>
+      visibleReserveTicks(
+        ticks.map((tick) => ({
+          tick,
+          width: axisMeasure.labels.get(tick) ?? estimateReserveLabelWidth(formatNumber(tick)),
+        })),
+        domain,
+        axisMeasure.width,
+      ),
+    [ticks, domain, axisMeasure],
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -975,7 +1172,7 @@ function ReserveChart({ bars }: { bars: ReserveBar[] }) {
           return (
             <li
               key={`${bar.id}-${bar.name}`}
-              className={`grid min-h-0 flex-1 items-center gap-x-2 ${RESERVE_COLUMNS}`}
+              className={`grid min-h-0 flex-1 items-center gap-x-2 gap-y-0.5 max-[599px]:grid-rows-[auto_minmax(0,1fr)] ${RESERVE_COLUMNS}`}
               onMouseEnter={() => setHoverId(bar.id)}
               onMouseMove={(event) => {
                 const target = event.target;
@@ -984,10 +1181,13 @@ function ReserveChart({ bars }: { bars: ReserveBar[] }) {
               }}
               onMouseLeave={() => setHoverId((current) => (current === bar.id ? null : current))}
             >
-              <p className="text-right text-[11px] leading-tight text-ink">
-                {bar.name} {wholePercent.format(bar.share)} produsert
+              <p className="min-w-0 text-[11px] leading-tight text-ink min-[600px]:text-right">
+                {bar.name}
+                <span className="min-[600px]:hidden"> · </span>
+                <span className="hidden min-[600px]:inline"> </span>
+                {wholePercent.format(bar.share)} produsert
               </p>
-              <div className="relative h-full">
+              <div className="relative h-full min-h-3.5 w-full">
                 <div className="absolute inset-y-0 right-6 left-0">
                   {ticks.map((tick) => (
                     <span
@@ -1054,26 +1254,23 @@ function ReserveChart({ bars }: { bars: ReserveBar[] }) {
         })}
       </ul>
       <div className={`mt-1 grid gap-x-2 ${RESERVE_COLUMNS}`}>
-        <span />
+        <span className="hidden min-[600px]:block" />
         <div className="relative h-5 text-xs text-muted">
-          <div className="absolute inset-y-0 right-6 left-0">
-            {ticks.map((tick, index) => (
-              <span
-                key={tick}
-                className="absolute top-0 tabular-nums"
-                style={{
-                  left: `${(tick / domain) * 100}%`,
-                  transform:
-                    index === 0
-                      ? "translateX(0)"
-                      : index === ticks.length - 1
-                        ? "translateX(-100%)"
-                        : "translateX(-50%)",
-                }}
-              >
-                {formatNumber(tick)}
-              </span>
-            ))}
+          <div ref={trackRef} className="absolute inset-y-0 right-6 left-0">
+            {shown.map((tick, index) => {
+              const anchor = reserveLabelAnchor(index, shown.length, tick, domain);
+              const transform =
+                anchor === "end" ? "translateX(-100%)" : anchor === "middle" ? "translateX(-50%)" : "translateX(0)";
+              return (
+                <span
+                  key={tick}
+                  className="absolute top-0 tabular-nums whitespace-nowrap"
+                  style={{ left: `${(tick / domain) * 100}%`, transform }}
+                >
+                  {formatNumber(tick)}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>

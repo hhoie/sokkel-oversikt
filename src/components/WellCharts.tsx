@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   Bar,
   BarChart,
@@ -14,10 +14,12 @@ import {
 } from "recharts";
 import { companyHistory } from "../data/company-history";
 import type { OperatorNaming } from "../data/operator-groups";
+import { tipAmount, tipHeading } from "../lib/chart-tip";
 import { formatNumber } from "../lib/format";
 import { RESULT_GROUPS, type ResultId } from "../lib/results";
 import type { OperatorCount, YearPoint } from "../lib/stats";
 import { startedTracksByYear, type Well } from "../lib/wells";
+import { CompactTip, TipFigures, useNarrowChart, usePinnedYear, YearClickCatch, YearMark } from "./ChartTip";
 
 interface WellChartsProps {
   years: YearPoint[];
@@ -174,33 +176,35 @@ function OperatorTick({ x = 0, y = 0, payload, className }: YAxisTickContentProp
   );
 }
 
-function YearTooltip({ active, payload, label }: TooltipContentProps) {
-  if (!active || payload.length === 0) return null;
-  const row = payload[0]?.payload as Partial<YearRow> | undefined;
-  if (!row || typeof row.sodir !== "number") return null;
-
+function YearTip({
+  row,
+  groups,
+  docked = false,
+}: {
+  row: YearRow;
+  groups: readonly { id: ResultId; label: string }[];
+  docked?: boolean;
+}) {
+  const lines = groups
+    .map((group) => ({ key: group.id, name: group.label, value: row[group.id] }))
+    .filter((line) => line.value > 0);
+  const total = lines.reduce((sum, line) => sum + line.value, 0);
   return (
-    <div
-      style={{
-        ...tooltipStyle,
-        margin: 0,
-        padding: 10,
-        background: "#fff",
-        whiteSpace: "nowrap",
-      }}
+    <CompactTip
+      heading={tipHeading(row.year, "brønner")}
+      docked={docked}
+      footer={
+        <p className="mt-1 border-t border-line pt-1 text-muted">
+          Sodirs telling: {formatNumber(row.sodir)} påbegynte brønnbaner
+        </p>
+      }
     >
-      <p className="m-0">År {label}</p>
-      <ul className="m-0 list-none p-0">
-        {payload.map((entry) => (
-          <li key={String(entry.dataKey)} className="py-1" style={{ color: entry.color ?? entry.fill }}>
-            {String(entry.name)} : {formatNumber(Number(entry.value ?? 0))}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-1 border-t border-line pt-1">
-        Sodirs telling: {formatNumber(row.sodir)} påbegynte brønnbaner
-      </p>
-    </div>
+      {lines.map((line) => (
+        <li key={line.key}>
+          <TipFigures name={line.name} amount={tipAmount(line.value, total, formatNumber)} />
+        </li>
+      ))}
+    </CompactTip>
   );
 }
 
@@ -246,6 +250,8 @@ function NamingOption({
 
 export function WellCharts({ years, wells, operators, naming, onNaming, results }: WellChartsProps) {
   const groups = RESULT_GROUPS.filter((group) => results.includes(group.id));
+  const narrow = useNarrowChart();
+  const { rootRef, year, onChartClick, clear } = usePinnedYear(narrow);
   const yearRows = useMemo(() => {
     const sodir = startedTracksByYear(wells);
     return years.map((point) => ({ ...point, sodir: sodir.get(point.year) ?? 0 }));
@@ -271,31 +277,55 @@ export function WellCharts({ years, wells, operators, naming, onNaming, results 
     const tallest = rows.reduce((max, row) => Math.max(max, labelSpan(row.name)), 28);
     return Math.max(384, rows.length * (tallest + 18));
   }, [rows]);
+  const pinnedYear = yearRows.find((row) => row.year === year);
+
+  useEffect(() => {
+    if (year != null && !yearRows.some((row) => row.year === year)) clear();
+  }, [yearRows, year, clear]);
 
   return (
     <section className="grid gap-3 lg:grid-cols-2 lg:items-start">
       <article className="rounded-2xl border border-line bg-white p-4">
         <h2 className="text-base font-semibold text-ink">Letebrønner per år</h2>
         <p className="mb-3 text-sm text-muted">Stablet etter resultat</p>
-        <div className="h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={yearRows} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#e6eef2" />
-              <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#5c6b7a" }} width={36} />
-              <Tooltip content={YearTooltip} />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              {groups.map((group) => (
-                <Bar
-                  key={group.id}
-                  dataKey={group.id}
-                  name={group.label}
-                  stackId="resultat"
-                  fill={group.color}
-                />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
+        <div ref={rootRef}>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={yearRows}
+                margin={{ top: 4, right: 4, left: -12, bottom: 0 }}
+                onClick={onChartClick}
+              >
+                <CartesianGrid vertical={false} stroke="#e6eef2" />
+                <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#5c6b7a" }} width={36} />
+                {narrow ? (
+                  <YearClickCatch />
+                ) : (
+                  <Tooltip
+                    content={(props) => {
+                      if (!props.active || !props.payload?.length) return null;
+                      const row = props.payload[0]?.payload as YearRow | undefined;
+                      if (!row || typeof row.sodir !== "number") return null;
+                      return <YearTip row={row} groups={groups} />;
+                    }}
+                  />
+                )}
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                {groups.map((group) => (
+                  <Bar
+                    key={group.id}
+                    dataKey={group.id}
+                    name={group.label}
+                    stackId="resultat"
+                    fill={group.color}
+                  />
+                ))}
+                {narrow && <YearMark year={year} />}
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          {narrow && pinnedYear && <YearTip row={pinnedYear} groups={groups} docked />}
         </div>
         <p className="mt-3 text-sm leading-snug text-muted">
           Teller brønner. Sodirs statistikk teller påbegynte brønnbaner med sidesteg, og viser
