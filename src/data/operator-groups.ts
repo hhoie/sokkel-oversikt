@@ -58,7 +58,7 @@ export const OPERATOR_GROUPS: Record<string, string> = {
   "Repsol Norge AS": "Repsol",
 };
 
-/** Dagens selskap, eller det opprinnelige navnet når selskapet ikke er mappet. */
+/** Samlet per selskap, eller det opprinnelige navnet når selskapet ikke er mappet. */
 export function operatorGroup(name: string): string {
   return OPERATOR_GROUPS[name] ?? name;
 }

@@ -66,6 +66,20 @@ export function parseGlossary(source: string): GlossarySection[] {
   return sections;
 }
 
+export interface GlossaryFacts {
+  /** Settes inn etter «brønner (hull)». Tom streng før dataene er lastet. */
+  wellCounts: string;
+  /** Settes inn etter funnrate-setningen. Tom streng før dataene er lastet. */
+  rates: string;
+}
+
+/** Setter inn tall fra de samme tellingene som nøkkeltallene. Uten tall fjernes plassholderne. */
+export function fillGlossary(text: string, facts: GlossaryFacts | null): string {
+  return text
+    .replaceAll("{wellCounts}", facts?.wellCounts ?? "")
+    .replaceAll("{rates}", facts?.rates ?? "");
+}
+
 export function meaningOf(sections: GlossarySection[], term: string): string | null {
   const key = term.trim().toLocaleLowerCase("nb");
   for (const section of sections) {

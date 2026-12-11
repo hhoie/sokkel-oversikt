@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Filters } from "./Filters";
 import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
@@ -8,13 +8,29 @@ import { MethodLink, type MethodAnchor } from "./MethodNotes";
 import { TermInfo } from "./TermInfo";
 import type { AreaId } from "../lib/areas";
 import {
+  activeCategoryLabels,
+  applyCategoryFilter,
+  categoryLegend,
+  formatFilterSummary,
+  onlyCategory,
+  showAllCategories,
+  toggleCategory,
+} from "../lib/category-filter";
+import {
   SIZE_MEASURES,
   measureOf,
   type SizeMeasure,
 } from "../lib/discoveries";
 import { formatNumber, formatVolume } from "../lib/format";
 import type { ShelfYear } from "../lib/fun-facts";
+import { type MapFocus, type MapSearchHit, sizeSearchItems } from "../lib/map-search";
+import { RESULT_GROUPS } from "../lib/results";
 import type { DiscoveryFile, SizeUnit } from "../types";
+
+const SIZE_CATEGORIES = RESULT_GROUPS.filter(
+  (group) =>
+    group.id === "olje" || group.id === "olje-gass" || group.id === "gass" || group.id === "ukjent",
+);
 
 interface DiscoveryPanelProps {
   file: DiscoveryFile;
@@ -29,14 +45,21 @@ export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps
   const [measure, setMeasure] = useState<SizeMeasure>("oe");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [hiddenHc, setHiddenHc] = useState<ReadonlySet<string>>(() => new Set());
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const focusToken = useRef(0);
 
   const counted = useMemo(
     () => file.discoveries.filter((row) => inSelection(row.year, row.area, years, area)),
     [file, years, area],
   );
-  const sized = useMemo(
+  const sizedAll = useMemo(
     () => file.sizes.filter((row) => inSelection(row.year, row.area, years, area)),
     [file, years, area],
+  );
+  const sized = useMemo(
+    () => applyCategoryFilter(sizedAll, hiddenHc, (row) => row.hc),
+    [sizedAll, hiddenHc],
   );
   const ranked = useMemo(
     () =>
@@ -48,7 +71,20 @@ export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps
         ),
     [sized, measure],
   );
-  const visibleSelection = ranked.some((row) => row.id === selectedId) ? selectedId : null;
+  const visibleSelection = sized.some((row) => row.id === selectedId) ? selectedId : null;
+  const visibleSizeIds = useMemo(() => new Set(sized.map((row) => row.id)), [sized]);
+  const searchItems = useMemo(
+    () => sizeSearchItems(file.sizes, visibleSizeIds),
+    [file.sizes, visibleSizeIds],
+  );
+  const legend = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const row of sizedAll) {
+      if (measureOf(row, measure) <= 0) continue;
+      counts[row.hc] = (counts[row.hc] ?? 0) + 1;
+    }
+    return categoryLegend(SIZE_CATEGORIES, counts);
+  }, [sizedAll, measure]);
   const fieldCount = sized.filter((row) => row.kind === "felt").length;
   const undevelopedCount = sized.filter((row) => row.kind === "funn").length;
   const sumOe = sized.reduce((sum, row) => sum + row.oe, 0);
@@ -58,6 +94,17 @@ export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps
   const searched = needle
     ? ranked.filter((row) => matchesQuery(row, needle))
     : ranked;
+
+  function pickSize(hit: MapSearchHit) {
+    if (hit.outside) {
+      setYears([bounds.min, bounds.max]);
+      setArea("alle");
+      setHiddenHc(showAllCategories());
+    }
+    setSelectedId(hit.id);
+    focusToken.current += 1;
+    setFocus({ id: hit.id, lng: hit.lng, lat: hit.lat, token: focusToken.current });
+  }
 
   return (
     <>
@@ -70,7 +117,10 @@ export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps
             onYears={setYears}
             area={area}
             onArea={setArea}
-            summary={`${formatNumber(counted.length)} funn i utvalget`}
+            summary={formatFilterSummary(
+              `${formatNumber(counted.length)} funn i utvalget`,
+              activeCategoryLabels(hiddenHc, SIZE_CATEGORIES),
+            )}
           >
             <div className="flex flex-wrap gap-1 rounded-lg bg-paper p-1" role="radiogroup" aria-label="Størrelse">
               {SIZE_MEASURES.map((option) => {
@@ -152,12 +202,23 @@ export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps
         <MethodLink anchor="tall-funn" onOpen={onOpenAbout} />
         <MapBoundary>
           <DiscoveryMap
-            rows={ranked}
+            rows={sized}
             measure={measure}
             selectedId={visibleSelection}
             onSelect={setSelectedId}
             area={area}
             shelf={shelf}
+            searchItems={searchItems}
+            onSearchPick={pickSize}
+            focus={focus}
+            onFocusHandled={() => setFocus(null)}
+            legend={legend}
+            hiddenCategories={hiddenHc}
+            onToggleCategory={(id) => setHiddenHc((current) => toggleCategory(current, id))}
+            onOnlyCategory={(id) =>
+              setHiddenHc(onlyCategory(id, SIZE_CATEGORIES.map((group) => group.id)))
+            }
+            onShowAllCategories={() => setHiddenHc(showAllCategories())}
           />
         </MapBoundary>
         <div className="grid gap-3 lg:grid-cols-2">

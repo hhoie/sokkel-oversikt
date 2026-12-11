@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
   LngLatBounds,
@@ -12,9 +12,16 @@ import {
 } from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
 import { areaLabel, type AreaId } from "../lib/areas";
+import type { CategoryItem } from "../lib/category-filter";
+import { measureOf, measureUnit, statusLabel, type SizeMeasure } from "../lib/discoveries";
+import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
+import { useSearchFocus } from "../lib/map-focus";
 import { useMapSupport } from "../lib/map-support";
+import { RESULT_GROUPS } from "../lib/results";
+import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
-import { hcColor, measureOf, measureUnit, statusLabel, type SizeMeasure } from "../lib/discoveries";
+import { MapFrame } from "./MapFrame";
+import { MapSearch } from "./MapSearch";
 import { formatVolume } from "../lib/format";
 import type { ShelfYear } from "../lib/fun-facts";
 import type { SizeUnit } from "../types";
@@ -43,6 +50,15 @@ interface DiscoveryMapProps {
   onSelect: (id: string | null) => void;
   area: AreaId;
   shelf: ShelfYear | null;
+  searchItems: readonly SearchItem[];
+  onSearchPick: (hit: MapSearchHit) => void;
+  focus: MapFocus | null;
+  onFocusHandled: () => void;
+  legend: readonly CategoryItem[];
+  hiddenCategories: ReadonlySet<string>;
+  onToggleCategory: (id: string) => void;
+  onOnlyCategory: (id: string) => void;
+  onShowAllCategories: () => void;
 }
 
 function tipNode(title: string, sub: string): HTMLElement {
@@ -100,7 +116,23 @@ function toCollection(rows: SizeUnit[], measure: SizeMeasure): FeatureCollection
   };
 }
 
-export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf }: DiscoveryMapProps) {
+export function DiscoveryMap({
+  rows,
+  measure,
+  selectedId,
+  onSelect,
+  area,
+  shelf,
+  searchItems,
+  onSearchPick,
+  focus,
+  onFocusHandled,
+  legend,
+  hiddenCategories,
+  onToggleCategory,
+  onOnlyCategory,
+  onShowAllCategories,
+}: DiscoveryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -110,6 +142,8 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf 
   const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
   const markedId = useRef<string | null>(null);
+  const ready = mapEpoch > 0 && support === true;
+  useSearchFocus(mapRef, ready, area, fittedArea, focus, onFocusHandled);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
@@ -118,17 +152,6 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf 
   });
 
   const selected = rows.find((row) => row.id === selectedId) ?? null;
-  const legend = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of rows) {
-      if (measureOf(row, measure) <= 0) continue;
-      counts.set(row.hc, (counts.get(row.hc) ?? 0) + 1);
-    }
-    return HC_LEGEND.filter((group) => (counts.get(group.id) ?? 0) > 0).map((group) => ({
-      ...group,
-      count: counts.get(group.id) ?? 0,
-    }));
-  }, [rows, measure]);
 
   useEffect(() => {
     if (support !== true) return;
@@ -166,7 +189,7 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf 
         });
 
         const colorMatch: unknown[] = ["match", ["get", "hc"]];
-        for (const group of HC_LEGEND) colorMatch.push(group.id, group.color);
+        for (const group of RESULT_GROUPS) colorMatch.push(group.id, group.color);
         colorMatch.push("#56B4E9");
 
         map.addLayer({
@@ -296,16 +319,19 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf 
       markedId.current = null;
     }
     source.setData(toCollection(rows, measure));
-    if (selectedId != null) {
-      map.setFeatureState({ source: "discoveries", id: selectedId }, { selected: true });
-      markedId.current = selectedId;
+    const marked = rows.find((row) => row.id === selectedId);
+    if (marked && marked.lng != null && marked.lat != null && measureOf(marked, measure) > 0) {
+      map.setFeatureState({ source: "discoveries", id: marked.id }, { selected: true });
+      markedId.current = marked.id;
     }
   }, [rows, measure, selectedId, mapEpoch]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || mapEpoch === 0 || fittedArea.current === area) return;
-    const points = rows.filter((row) => row.lng != null && row.lat != null);
+    if (focus || !map || mapEpoch === 0 || fittedArea.current === area) return;
+    const points = rows.filter(
+      (row) => row.lng != null && row.lat != null && measureOf(row, measure) > 0,
+    );
     if (points.length === 0) return;
     const bounds = new LngLatBounds();
     for (const row of points) {
@@ -314,62 +340,79 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf 
     }
     fittedArea.current = area;
     map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: 700 });
-  }, [area, mapEpoch, rows]);
+  }, [area, focus, mapEpoch, measure, rows]);
 
-  if (support === false) {
-    return <CalmNotice message={MAP_UNAVAILABLE} role="status" />;
-  }
+  const floating = support !== false;
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-line bg-white">
-      <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
-      <div className="pointer-events-none absolute top-3 left-3 max-w-[14rem] rounded-xl bg-white/95 p-2 text-xs shadow-sm ring-1 ring-line">
-        <ul>
-          {legend.map((group) => (
-            <li key={group.id} className="flex items-center gap-2 py-0.5">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />
-              <span className="text-ink">{group.label}</span>
-              <span className="ml-auto pl-3 tabular-nums text-muted">{group.count}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-1.5 space-y-1 border-t border-line pt-1.5 text-ink">
-          <p className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full border-2 border-ink" />
-            Felt
-          </p>
-          <p className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full border-2 border-dashed border-ink" />
-            Funn, ikke bygget ut
-          </p>
-        </div>
-      </div>
-      {selected && (
-        <DiscoveryCard row={selected} shelf={shelf} onClose={() => onSelect(null)} />
-      )}
-    </section>
+    <MapFrame
+      unavailable={support === false}
+      canvas={
+        support === false ? (
+          <CalmNotice message={MAP_UNAVAILABLE} role="status" />
+        ) : (
+          <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
+        )
+      }
+      search={
+        <MapSearch
+          items={searchItems}
+          onPick={onSearchPick}
+          label="Søk i funnkartet"
+          placeholder="Søk funn eller felt"
+        />
+      }
+      legend={
+        <CategoryLegend
+          items={legend}
+          hidden={hiddenCategories}
+          onToggle={onToggleCategory}
+          onOnly={onOnlyCategory}
+          onShowAll={onShowAllCategories}
+          footer={<ShapeKey />}
+        />
+      }
+      card={selected ? <DiscoveryCard row={selected} shelf={shelf} floating={floating} onClose={() => onSelect(null)} /> : null}
+    />
   );
 }
 
-const HC_LEGEND = [
-  { id: "olje", label: "Olje", color: hcColor("olje") },
-  { id: "gass", label: "Gass", color: hcColor("gass") },
-  { id: "olje-gass", label: "Olje/gass", color: hcColor("olje-gass") },
-] as const;
+function ShapeKey() {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-0.5 border-t border-line px-2 py-1 text-[11px] text-ink">
+      <span className="flex items-center gap-1.5">
+        <span className="h-3 w-3 rounded-full border-2 border-ink" />
+        Felt
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="h-3 w-3 rounded-full border border-dashed border-ink" />
+        Funn, ikke bygget ut
+      </span>
+    </div>
+  );
+}
 
 function DiscoveryCard({
   row,
   shelf,
+  floating,
   onClose,
 }: {
   row: SizeUnit;
   shelf: ShelfYear | null;
+  floating: boolean;
   onClose: () => void;
 }) {
   const severalMains = row.mainNames.length > 1;
   const severalMembers = row.members.length > 1;
   return (
-    <article className="absolute right-3 bottom-8 left-3 flex max-h-[min(28rem,calc(100%-4.5rem))] flex-col overflow-y-auto rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:w-96">
+    <article
+      className={
+        floating
+          ? "absolute right-3 bottom-8 left-3 z-20 flex max-h-[min(16rem,52%)] flex-col overflow-y-auto rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:max-h-[min(28rem,calc(100%-17rem))] sm:w-96"
+          : "flex max-h-[28rem] flex-col overflow-y-auto rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line"
+      }
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium tracking-wide text-muted uppercase">

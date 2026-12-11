@@ -15,7 +15,7 @@ import {
 import { companyHistory } from "../data/company-history";
 import type { OperatorNaming } from "../data/operator-groups";
 import { formatNumber } from "../lib/format";
-import { RESULT_GROUPS } from "../lib/results";
+import { RESULT_GROUPS, type ResultId } from "../lib/results";
 import type { OperatorCount, YearPoint } from "../lib/stats";
 import { startedTracksByYear, type Well } from "../lib/wells";
 
@@ -26,6 +26,8 @@ interface WellChartsProps {
   operators: OperatorCount[];
   naming: OperatorNaming;
   onNaming: (naming: OperatorNaming) => void;
+  /** Resultater som fortsatt er slått på i fargeforklaringen. */
+  results: readonly ResultId[];
 }
 
 interface YearRow extends YearPoint {
@@ -242,7 +244,8 @@ function NamingOption({
   );
 }
 
-export function WellCharts({ years, wells, operators, naming, onNaming }: WellChartsProps) {
+export function WellCharts({ years, wells, operators, naming, onNaming, results }: WellChartsProps) {
+  const groups = RESULT_GROUPS.filter((group) => results.includes(group.id));
   const yearRows = useMemo(() => {
     const sodir = startedTracksByYear(wells);
     return years.map((point) => ({ ...point, sodir: sodir.get(point.year) ?? 0 }));
@@ -282,7 +285,7 @@ export function WellCharts({ years, wells, operators, naming, onNaming }: WellCh
               <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#5c6b7a" }} width={36} />
               <Tooltip content={YearTooltip} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              {RESULT_GROUPS.map((group) => (
+              {groups.map((group) => (
                 <Bar
                   key={group.id}
                   dataKey={group.id}

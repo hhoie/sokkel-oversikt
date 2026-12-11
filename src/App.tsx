@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AboutPage } from "./components/AboutPage";
 import { DiscoveryPanel } from "./components/DiscoveryPanel";
 import { ErrorBoundary, MapBoundary } from "./components/ErrorBoundary";
@@ -10,10 +10,22 @@ import { WellCharts } from "./components/WellCharts";
 import { WellMap } from "./components/WellMap";
 import { operatorName, type OperatorNaming } from "./data/operator-groups";
 import type { AreaId } from "./lib/areas";
+import {
+  activeCategoryLabels,
+  applyCategoryFilter,
+  categoryLegend,
+  formatFilterSummary,
+  onlyCategory,
+  showAllCategories,
+  toggleCategory,
+} from "./lib/category-filter";
 import { shelfProductionOeMill, type ShelfYear } from "./lib/fun-facts";
-import { formatNumber, formatUpdated } from "./lib/format";
-import { summarize, topOperators, wellsPerYear } from "./lib/stats";
-import { groupWells, type Well } from "./lib/wells";
+import { formatNumber, formatPercent, formatUpdated } from "./lib/format";
+import { GlossaryFactsProvider } from "./lib/glossary-facts";
+import { type MapFocus, type MapSearchHit, wellSearchItems } from "./lib/map-search";
+import { RESULT_GROUPS, resultOf } from "./lib/results";
+import { countByResult, summarize, topOperators, wellsPerYear } from "./lib/stats";
+import { explorationCounts, groupWells, type Well } from "./lib/wells";
 import type { DiscoveryFile, ProductionFile, WellFile } from "./types";
 
 type Tab = "bronn" | "funn" | "produksjon" | "om";
@@ -33,6 +45,9 @@ export default function App() {
   const [area, setArea] = useState<AreaId>("alle");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [naming, setNaming] = useState<OperatorNaming>("current");
+  const [hiddenResults, setHiddenResults] = useState<ReadonlySet<string>>(() => new Set());
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const focusToken = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -106,22 +121,45 @@ export default function App() {
     });
   }, [wells, years, area]);
 
-  const visibleSelection = filtered.some((well) => well.name === selectedId) ? selectedId : null;
+  const shown = useMemo(
+    () => applyCategoryFilter(filtered, hiddenResults, (well) => resultOf(well.content)),
+    [filtered, hiddenResults],
+  );
+  const visibleSelection = shown.some((well) => well.name === selectedId) ? selectedId : null;
+  const visibleWellIds = useMemo(() => new Set(shown.map((well) => well.name)), [shown]);
+  const searchItems = useMemo(
+    () => wellSearchItems(wells, visibleWellIds),
+    [wells, visibleWellIds],
+  );
+  const legend = useMemo(() => categoryLegend(RESULT_GROUPS, countByResult(filtered)), [filtered]);
 
   const nameOf = useMemo(
     () => (well: { operator: string }) => operatorName(well.operator, naming),
     [naming],
   );
-  const stats = useMemo(() => summarize(filtered, nameOf), [filtered, nameOf]);
+  const stats = useMemo(() => summarize(shown, nameOf), [shown, nameOf]);
   const yearPoints = useMemo(
-    () => (years ? wellsPerYear(filtered, years[0], years[1]) : []),
-    [filtered, years],
+    () => (years ? wellsPerYear(shown, years[0], years[1]) : []),
+    [shown, years],
   );
   const areaWells = useMemo(
-    () => wells.filter((well) => area === "alle" || well.area === area),
-    [wells, area],
+    () =>
+      applyCategoryFilter(
+        wells.filter((well) => area === "alle" || well.area === area),
+        hiddenResults,
+        (well) => resultOf(well.content),
+      ),
+    [wells, area, hiddenResults],
   );
-  const operators = useMemo(() => topOperators(filtered, 10, nameOf), [filtered, nameOf]);
+  const operators = useMemo(() => topOperators(shown, 10, nameOf), [shown, nameOf]);
+  const glossaryFacts = useMemo(() => {
+    if (!data) return null;
+    const counts = explorationCounts(wells);
+    return {
+      wellCounts: `: ${formatNumber(counts.wells)} brønner og ${formatNumber(counts.wellbores)} brønnbaner`,
+      rates: ` For alle letebrønner fra 1966 er den ${formatPercent(counts.wellRate)} per brønn, mot ${formatPercent(counts.trackRate)} per brønnbane.`,
+    };
+  }, [data, wells]);
   const shelf = useMemo<ShelfYear | null>(
     () =>
       production
@@ -146,7 +184,22 @@ export default function App() {
     setTab(next);
   }
 
+  function resetWellFilters() {
+    const span = yearBounds(wells);
+    setYears([span.min, span.max]);
+    setArea("alle");
+    setHiddenResults(showAllCategories());
+  }
+
+  function pickWell(hit: MapSearchHit) {
+    if (hit.outside) resetWellFilters();
+    setSelectedId(hit.id);
+    focusToken.current += 1;
+    setFocus({ id: hit.id, lng: hit.lng, lat: hit.lat, token: focusToken.current });
+  }
+
   return (
+    <GlossaryFactsProvider facts={glossaryFacts}>
     <div className="min-h-svh bg-paper text-ink">
       <header className="bg-fjord text-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-end sm:justify-between sm:px-6">
@@ -202,7 +255,10 @@ export default function App() {
                     onYears={setYears}
                     area={area}
                     onArea={setArea}
-                    summary={`${formatNumber(filtered.length)} brønner i utvalget`}
+                    summary={formatFilterSummary(
+                      `${formatNumber(shown.length)} brønner i utvalget`,
+                      activeCategoryLabels(hiddenResults, RESULT_GROUPS),
+                    )}
                   />
                 </div>
               </div>
@@ -225,10 +281,21 @@ export default function App() {
                 <MethodLink anchor="tall-bronner" onOpen={openAbout} />
                 <MapBoundary>
                   <WellMap
-                    wells={filtered}
+                    wells={shown}
                     selectedId={visibleSelection}
                     onSelect={setSelectedId}
                     area={area}
+                    searchItems={searchItems}
+                    onSearchPick={pickWell}
+                    focus={focus}
+                    onFocusHandled={() => setFocus(null)}
+                    legend={legend}
+                    hiddenCategories={hiddenResults}
+                    onToggleCategory={(id) => setHiddenResults((current) => toggleCategory(current, id))}
+                    onOnlyCategory={(id) =>
+                      setHiddenResults(onlyCategory(id, RESULT_GROUPS.map((group) => group.id)))
+                    }
+                    onShowAllCategories={() => setHiddenResults(showAllCategories())}
                   />
                 </MapBoundary>
                 <WellCharts
@@ -237,6 +304,9 @@ export default function App() {
                   operators={operators}
                   naming={naming}
                   onNaming={setNaming}
+                  results={RESULT_GROUPS.filter((group) => !hiddenResults.has(group.id)).map(
+                    (group) => group.id,
+                  )}
                 />
               </main>
             </>
@@ -286,7 +356,7 @@ export default function App() {
             wells={data ? wells : null}
             reservesAsOf={discoveries?.reservesAsOf ?? null}
             discoveryCount={discoveries?.discoveries.length ?? null}
-            sizeCount={discoveries?.sizes.length ?? null}
+            sizes={discoveries?.sizes ?? null}
             production={
               production
                 ? {
@@ -321,6 +391,7 @@ export default function App() {
         </footer>
       )}
     </div>
+    </GlossaryFactsProvider>
   );
 }
 

@@ -99,3 +99,25 @@ export function startedTracksByYear(wells: Well[]): Map<number, number> {
   }
   return counts;
 }
+
+/** Samme telling som nøkkeltallene for letebrønner, funnbrønner og funnrate. */
+export function explorationCounts(wells: Well[]) {
+  const wellbores = wells.reduce((sum, well) => sum + well.tracks.length, 0);
+  const discoveries = wells.filter((well) => well.discovery).length;
+  const discoveryTracks = wells.reduce(
+    (sum, well) => sum + well.tracks.filter((track) => track.discovery).length,
+    0,
+  );
+  const severalFinds = wells.filter(
+    (well) => well.tracks.filter((track) => track.discovery).length > 1,
+  ).length;
+  return {
+    wells: wells.length,
+    wellbores,
+    discoveries,
+    discoveryTracks,
+    severalFinds,
+    wellRate: wells.length === 0 ? 0 : discoveries / wells.length,
+    trackRate: wellbores === 0 ? 0 : discoveryTracks / wellbores,
+  };
+}

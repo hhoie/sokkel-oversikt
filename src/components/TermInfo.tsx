@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { meaningOf } from "../data/glossary";
+import { fillGlossary } from "../lib/glossary";
+import { useGlossaryFacts } from "../lib/glossary-facts";
 
 interface TermInfoProps {
   /** Oppslagsord i ordlisten, slik det står i tabellen. */
@@ -16,7 +18,9 @@ interface TermInfoProps {
  * Hover på mus, trykk på berøringsskjerm.
  */
 export function TermInfo({ term, text, label }: TermInfoProps) {
-  const meaning = text ?? (term ? meaningOf(term) : null);
+  const facts = useGlossaryFacts();
+  const raw = text ?? (term ? meaningOf(term) : null);
+  const meaning = raw ? fillGlossary(raw, facts) : null;
   const tipId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);

@@ -4,7 +4,7 @@ Dec 7, 2026 · @Håvard Birkedal Høie
 
 ## Brønner og brønnbaner
 
-En brønn er ett hull fra havbunnen; en brønnbane er én «gren» boret ned fra det hullet. Appen teller brønner (1 765), ikke brønnbaner (2 152).
+En brønn er ett hull fra havbunnen; en brønnbane er én «gren» boret ned fra det hullet. Appen teller brønner (hull){wellCounts}. Sodirs offisielle statistikk teller påbegynte brønnbaner med sidesteg, uten gjenåpninger, og viser derfor høyere tall enkelte år. Begge tallene vises når du holder musen over et år.
 
 | Ord | Betydning |
 | --- | --- |
@@ -55,7 +55,7 @@ Et funn er første gang en forekomst blir påvist. Brønner som senere treffer d
 | Avgrensning av funnet X | Brønnen ble boret for å undersøke funnet X. Den arver funnets navn. |
 | Tørr | Brønnbanen fant ikke olje eller gass. I appen grupperes også WATER (bare vann) her. |
 | Spor | Det ble funnet spor av olje eller gass, men ikke nok til å kalles et funn. Engelsk: shows. |
-| Funnrate | Andel brønner som ga minst ett nytt funn. 33,4 % per brønn, 28,8 % hvis man teller brønnbaner. |
+| Funnrate | Andel brønner som ga minst ett nytt funn.{rates} |
 | Funnavn | Navnet på funnet, f.eks. Alpehumle. Brønner uten tilknytning til et funn har ikke noe navn i dataene. |
 | Prospektnavn | Navnet selskapet bruker før boring, f.eks. Zazu Scar. Registreres ikke hos Sodir hvis brønnen er tørr. |
 
@@ -66,7 +66,7 @@ Et funn som blir bygget ut, blir (en del av) et felt. Da er det feltet Sodir reg
 | Ord | Betydning |
 | --- | --- |
 | Felt | Ett eller flere funn som er bygget ut for produksjon, f.eks. Troll eller Oseberg. |
-| Hovedfunn | Funnet et felt er bygget rundt. Appen plasserer feltets sirkel der. Oseberg-feltet har 13 funn, med 30/6-1 Oseberg som hovedfunn. |
+| Hovedfunn | Funnet et felt er bygget rundt. Appen plasserer feltets sirkel der. Oseberg-feltet har flere funn, med 30/6-1 Oseberg som hovedfunn. |
 | Inngår i annet funn | Funnets ressurser er regnet med i et annet funn, f.eks. Troll Øst i Troll Vest. Får ingen egen sirkel. |
 | Status | Hvor langt funnet er kommet: i produksjon, godkjent, i avklaringsfase, sannsynlig men uavklart, ikke evaluert, lite sannsynlig, nedstengt. |
 | Ressursklasse | Sodirs inndeling av hvor modent et anslag er. I dataene: 4 = utvinning i avklaringsfase, 5 = sannsynlig men uavklart, 7 = ikke evaluert. F = første utbyggingsprosjekt. |
@@ -96,10 +96,12 @@ Produksjon er det som er hentet opp fra et felt. Appen viser historiske tall. So
 | Produksjonsstart | Datoen feltet først fikk statusen i produksjon. Finnes ikke datoen, brukes 1. januar i første år med netto produksjon. |
 | Gjenværende ressurser | Det Sokkeldirektoratet anslår at fortsatt kan hentes opp. Vises i stedet for en prognose, fordi prognoser per felt ikke publiseres. |
 | Nedstengt | Feltet er stengt. Levetidslinjen slutter på nedstengningsdatoen. |
+| Sleipner-området | Gass fra Sleipner Vest og Gungne prosesseres og selges via Sleipner Øst, og salgbar produksjon er derfor ført der. I «Produsert mot gjenværende» vises de tre feltene samlet, fordi tallene bare går opp samlet. Andre grafer viser dem hver for seg. |
+| Hvor mye er dette? | Sammenligninger ut fra feltets volum og produksjonen i siste hele år. Antall år er volumet delt på all produksjon på norsk sokkel det året. Kubene følger av volumet alene. |
 
 ## Selskaper
 
-Appen slår sammen operatørnavn bare der Brønnøysund viser samme organisasjonsnummer. Fusjoner mellom ulike selskaper er ikke slått sammen.
+Samlet per selskap slår sammen navn på samme selskap (samme organisasjonsnummer), under siste navn i Sodirs data. Oppkjøpte selskaper står med eget navn, fordi det var de som boret brønnene.
 
 | Ord | Betydning |
 | --- | --- |
@@ -107,8 +109,9 @@ Appen slår sammen operatørnavn bare der Brønnøysund viser samme organisasjon
 | Rettighetshaver | Et selskap som eier en andel i en utvinningstillatelse. Kan være flere per tillatelse. |
 | Utvinningstillatelse | Tillatelse fra staten til å lete etter og produsere olje og gass i et område. Kalles også lisens. |
 | Navn på boretidspunktet | Operatørnavnet slik det sto da brønnen ble boret, f.eks. Den norske stats oljeselskap a.s. |
-| Dagens selskap | Samme juridiske person med dagens navn, f.eks. Equinor. Valgt med bryteren over topp 10. |
-| Organisasjonsnummer-regelen | Samme organisasjonsnummer = samme selskap, også når navnet ble byttet i en fusjon. Derfor står Norsk Hydro Produksjon og Saga utenfor Equinor. |
+| Samlet per selskap | Slår sammen navn på samme selskap (samme organisasjonsnummer), under siste navn i Sodirs data. Valgt med bryteren over topp 10. |
+| Oppkjøp og fusjon | Et annet selskap enn et navnebytte. Oppkjøpte selskaper står med eget navn, fordi det var de som boret brønnene, og har en merknad om hva som skjedde, f.eks. Lundin: fusjonert inn i Aker BP 2022. Et navnebytte har samme organisasjonsnummer og slås sammen. |
+| Organisasjonsnummer-regelen | Samme organisasjonsnummer er samme selskap og vises under siste navn. Et annet organisasjonsnummer er et annet selskap, også etter oppkjøp. |
 
 ## Data og app
 

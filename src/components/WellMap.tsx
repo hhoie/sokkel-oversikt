@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
   LngLatBounds,
@@ -25,12 +25,16 @@ import {
   mapTipTitle,
   trackResultLine,
 } from "../lib/discovery-name";
-import { formatNumber } from "../lib/format";
+import type { CategoryItem } from "../lib/category-filter";
+import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
+import { useSearchFocus } from "../lib/map-focus";
 import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
-import { countByResult } from "../lib/stats";
 import { trackLabel, type Well } from "../lib/wells";
 import { useMapSupport } from "../lib/map-support";
+import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
+import { MapFrame } from "./MapFrame";
+import { MapSearch } from "./MapSearch";
 import { TermInfo } from "./TermInfo";
 
 /** Gratis lys kartstil, ingen nøkkel. OpenFreeMap bygger på OpenStreetMap. */
@@ -41,6 +45,15 @@ interface WellMapProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   area: AreaId;
+  searchItems: readonly SearchItem[];
+  onSearchPick: (hit: MapSearchHit) => void;
+  focus: MapFocus | null;
+  onFocusHandled: () => void;
+  legend: readonly CategoryItem[];
+  hiddenCategories: ReadonlySet<string>;
+  onToggleCategory: (id: string) => void;
+  onOnlyCategory: (id: string) => void;
+  onShowAllCategories: () => void;
 }
 
 function TrackResult({
@@ -119,7 +132,21 @@ function toCollection(wells: Well[]): FeatureCollection<Point> {
   };
 }
 
-export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
+export function WellMap({
+  wells,
+  selectedId,
+  onSelect,
+  area,
+  searchItems,
+  onSearchPick,
+  focus,
+  onFocusHandled,
+  legend,
+  hiddenCategories,
+  onToggleCategory,
+  onOnlyCategory,
+  onShowAllCategories,
+}: WellMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<Map | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -128,13 +155,14 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
   const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
   const markedId = useRef<string | null>(null);
+  const ready = styleReady && support === true;
+  useSearchFocus(mapRef, ready, area, fittedArea, focus, onFocusHandled);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
     wellsRef.current = wells;
   });
 
-  const counts = useMemo(() => countByResult(wells), [wells]);
   const selected = wells.find((well) => well.name === selectedId) ?? null;
   const heading = selected ? discoveryHeading(selected.discoveryName, selected.discovery) : null;
   const operatorNote = selected
@@ -143,7 +171,6 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
   const wellLabel = selected
     ? mapLabel(selected.name, selected.discoveryName, selected.discovery)
     : "";
-  const legend = RESULT_GROUPS.filter((group) => counts[group.id] > 0);
 
   useEffect(() => {
     if (support !== true) return;
@@ -294,15 +321,16 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
       markedId.current = null;
     }
     source.setData(toCollection(wells));
-    if (selectedId != null) {
-      map.setFeatureState({ source: "wells", id: selectedId }, { selected: true });
-      markedId.current = selectedId;
+    const marked = wells.find((well) => well.name === selectedId);
+    if (marked && marked.lng != null && marked.lat != null) {
+      map.setFeatureState({ source: "wells", id: marked.name }, { selected: true });
+      markedId.current = marked.name;
     }
   }, [wells, selectedId, styleReady]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !styleReady || fittedArea.current === area) return;
+    if (focus || !map || !styleReady || fittedArea.current === area) return;
     const points = wells.filter((well) => well.lng != null && well.lat != null);
     if (points.length === 0) return;
     const bounds = new LngLatBounds();
@@ -312,29 +340,43 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
     }
     fittedArea.current = area;
     map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: 700 });
-  }, [area, styleReady, wells]);
+  }, [area, focus, styleReady, wells]);
 
-  if (support === false) {
-    return <CalmNotice message={MAP_UNAVAILABLE} role="status" />;
-  }
+  const floating = support !== false;
+  const cardClass = floating
+    ? "absolute right-3 bottom-8 left-3 z-20 flex max-h-[min(16rem,52%)] flex-col rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:max-h-[min(28rem,calc(100%-17rem))] sm:w-96"
+    : "flex max-h-[28rem] flex-col rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line";
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-line bg-white">
-      <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
-      <ul className="pointer-events-none absolute top-3 left-3 max-w-[11rem] rounded-xl bg-white/95 p-2 text-xs shadow-sm ring-1 ring-line sm:max-w-none">
-        {legend.map((group) => (
-          <li key={group.id} className="flex items-center gap-2 py-0.5">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: group.color }}
-            />
-            <span className="text-ink">{group.label}</span>
-            <span className="ml-auto pl-3 tabular-nums text-muted">{formatNumber(counts[group.id])}</span>
-          </li>
-        ))}
-      </ul>
-      {selected && (
-        <article className="absolute right-3 bottom-8 left-3 flex max-h-[min(28rem,calc(100%-4.5rem))] flex-col rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:w-96">
+    <MapFrame
+      unavailable={support === false}
+      canvas={
+        support === false ? (
+          <CalmNotice message={MAP_UNAVAILABLE} role="status" />
+        ) : (
+          <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
+        )
+      }
+      search={
+        <MapSearch
+          items={searchItems}
+          onPick={onSearchPick}
+          label="Søk i brønnkartet"
+          placeholder="Søk brønn eller funn"
+        />
+      }
+      legend={
+        <CategoryLegend
+          items={legend}
+          hidden={hiddenCategories}
+          onToggle={onToggleCategory}
+          onOnly={onOnlyCategory}
+          onShowAll={onShowAllCategories}
+        />
+      }
+      card={
+        selected && (
+        <article className={cardClass}>
           <div className="flex items-start justify-between gap-3">
             <h2 className="text-lg font-semibold text-ink">{selected.name}</h2>
             <button
@@ -428,7 +470,8 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
             })}
           </ul>
         </article>
-      )}
-    </section>
+        )
+      }
+    />
   );
 }

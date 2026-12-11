@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { filterGlossary, meaningOf, parseGlossary } from "./glossary.ts";
+import { fillGlossary, filterGlossary, meaningOf, parseGlossary } from "./glossary.ts";
 
 const source = readFileSync(new URL("../data/ordliste.md", import.meta.url), "utf8");
 const glossary = parseGlossary(source);
@@ -17,7 +17,18 @@ test("ordlisten hopper over tittel og byline", () => {
 });
 
 test("forklaringene til markørene finnes ett sted", () => {
-  assert.match(meaningOf(glossary, "Funnrate") ?? "", /33,4 %/);
+  assert.match(meaningOf(glossary, "Funnrate") ?? "", /minst ett nytt funn/);
+  assert.equal(meaningOf(glossary, "Dagens selskap"), null);
+  assert.match(meaningOf(glossary, "Samlet per selskap") ?? "", /organisasjonsnummer/);
+  assert.match(meaningOf(glossary, "Oppkjøp og fusjon") ?? "", /navnebytte/);
+  assert.match(meaningOf(glossary, "Sleipner-området") ?? "", /Sleipner Øst/);
+  assert.match(meaningOf(glossary, "Hvor mye er dette?") ?? "", /siste hele år/);
+  const filled = fillGlossary("Brønner{wellCounts}. Rate{rates}", {
+    wellCounts: ": 10 brønner og 12 brønnbaner",
+    rates: " er 50 %.",
+  });
+  assert.equal(filled, "Brønner: 10 brønner og 12 brønnbaner. Rate er 50 %.");
+  assert.equal(fillGlossary("Brønner{wellCounts}.{rates}", null), "Brønner.");
   assert.match(meaningOf(glossary, "Brønnbane") ?? "", /strekning/);
   assert.match(meaningOf(glossary, "Avgrensning av funnet X") ?? "", /arver/);
   assert.match(meaningOf(glossary, "Oljeekvivalenter (o.e.)") ?? "", /1000 Sm³ gass/);

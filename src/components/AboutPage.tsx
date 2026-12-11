@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { GLOSSARY } from "../data/glossary";
-import { filterGlossary } from "../lib/glossary";
+import { fillGlossary, filterGlossary } from "../lib/glossary";
+import { useGlossaryFacts } from "../lib/glossary-facts";
 import { formatUpdated } from "../lib/format";
 import type { Well } from "../lib/wells";
 import { MethodNotes, type ProductionNote } from "./MethodNotes";
@@ -10,7 +11,7 @@ interface AboutPageProps {
   reservesAsOf: string | null;
   production: ProductionNote | null;
   discoveryCount: number | null;
-  sizeCount: number | null;
+  sizes: { kind: "felt" | "funn" }[] | null;
   updatedAt: string | null;
   jump: { id: string; n: number } | null;
 }
@@ -20,11 +21,12 @@ export function AboutPage({
   reservesAsOf,
   production,
   discoveryCount,
-  sizeCount,
+  sizes,
   updatedAt,
   jump,
 }: AboutPageProps) {
   const [query, setQuery] = useState("");
+  const facts = useGlossaryFacts();
   const sections = useMemo(() => filterGlossary(GLOSSARY, query), [query]);
   const hits = sections.reduce((sum, section) => sum + section.entries.length, 0);
   const searching = query.trim().length > 0;
@@ -65,7 +67,7 @@ export function AboutPage({
             reservesAsOf={reservesAsOf}
             production={production}
             discoveryCount={discoveryCount}
-            sizeCount={sizeCount}
+            sizes={sizes}
           />
         </div>
       </section>
@@ -95,7 +97,7 @@ export function AboutPage({
               {!searching &&
                 section.intro.map((paragraph) => (
                   <p key={paragraph} className="mt-2 text-sm leading-relaxed text-muted">
-                    {paragraph}
+                    {fillGlossary(paragraph, facts)}
                   </p>
                 ))}
               <div className="mt-3 max-w-full overflow-hidden rounded-2xl border border-line bg-white">
@@ -120,7 +122,7 @@ export function AboutPage({
                           {entry.term}
                         </th>
                         <td className="px-3 py-2 align-top leading-relaxed text-muted [overflow-wrap:anywhere]">
-                          {entry.meaning}
+                          {fillGlossary(entry.meaning, facts)}
                         </td>
                       </tr>
                     ))}

@@ -19,13 +19,17 @@ FactPages har de samme tallene, men som lange tabeller. Appen har tre faner. År
 
 **Produksjon** viser hva som er hentet opp: samlet volum, produksjon per år for de største feltene, produsert mot gjenværende, olje og gass over tid, levetid og andel av produksjonen. Her velger man olje, gass eller totalt o.e.
 
-Appen teller **brønner**, ikke brønnbaner. `wlbWell` er brønnen. En brønn kan ha flere brønnbaner: hovedbane (`initial`, også når navnet slutter på S), sidesteg (`sidetrack`) og gjenåpning (`re-entry`).
+Appen teller **brønner** (hull), ikke brønnbaner. `wlbWell` er brønnen. En brønn kan ha flere brønnbaner: hovedbane (`initial`, også når navnet slutter på S), sidesteg (`sidetrack`) og gjenåpning (`re-entry`). Sodirs offisielle statistikk teller påbegynte brønnbaner med sidesteg, uten gjenåpninger, og kan derfor vise høyere tall for et år. Begge tallene vises når man holder musen over et år.
 
-Et **funn** er ikke det samme som «brønnen inneholdt olje». `wlbDiscoveryWellbore` er YES bare når den brønnbanen påviste et *nytt* funn. Brønnen teller som funn hvis minst én bane er YES. En avgrensningsbrønnbane kan være oljeførende uten å telle med. For alle letebrønner fra 1966 er funnraten 33,4 % per brønn, mot 28,8 % per brønnbane. Raten er høyere per brønn fordi sidesteg og gjenåpninger sjelden er nye funn, og de lå i nevneren da hver brønnbane ble telt. 28 brønner er knyttet til mer enn ett funn, men telles som én funnbrønn.
+Et **funn** er ikke det samme som «brønnen inneholdt olje». `wlbDiscoveryWellbore` er YES bare når den brønnbanen påviste et *nytt* funn. Brønnen teller som funn hvis minst én bane er YES. En avgrensningsbrønnbane kan være oljeførende uten å telle med. Funnrate er funnbrønner delt på brønner. Raten per brønn er høyere enn per brønnbane, fordi sidesteg og gjenåpninger sjelden er nye funn. En brønn som er knyttet til flere funn, teller likevel som én funnbrønn. «Med størrelse» er felt og funn som ikke er bygget ut: feltet telles én gang.
 
 Fargen på kart og årsgraf viser hva brønnen fant: innholdet (`wlbContent`) på den første brønnbanen med YES. Uten funn brukes hovedbanen. År og operatør er fra da brønnen ble boret, altså hovedbanen. Skillet er forklart under «Slik er tallene regnet» i appen.
 
-Operatørnavn slås sammen i appen, ikke i datafilen, når Brønnøysund har samme organisasjonsnummer. Det gjelder også navnebytte i en fusjon. En bryter over topp 10 veksler mellom navnet på boretidspunktet og dagens selskap. «Mest aktive operatør» og topp 10 teller brønner, med operatøren fra da brønnen ble boret. Brønnkortet beholder det navnet og viser dagens selskap i parentes når det er et annet. Norsk Hydro Produksjon og Saga Petroleum er ikke slått inn i Equinor, fordi de var andre selskaper, selv om virksomheten i dag ligger i Equinor-konsernet. Mappingen ligger i `src/data/operator-groups.ts`.
+**Samlet per selskap** slår sammen navn på samme selskap (samme organisasjonsnummer), under siste navn i Sodirs data. Oppkjøpte selskaper står med eget navn, fordi det var de som boret brønnene, og har en merknad om hva som skjedde, f.eks. Lundin: fusjonert inn i Aker BP 2022. Et navnebytte har samme organisasjonsnummer og slås sammen. Bryteren over topp 10 veksler mellom navnet på boretidspunktet og Samlet per selskap. «Mest aktive operatør» og topp 10 teller brønner, med operatøren fra da brønnen ble boret. Brønnkortet viser alltid det navnet, og merknaden når selskapet er slått sammen eller kjøpt opp. Mappingen ligger i `src/data/operator-groups.ts`.
+
+**Sleipner-området.** Gass fra Sleipner Vest og Gungne prosesseres og selges via Sleipner Øst, og salgbar produksjon er derfor ført der. I «Produsert mot gjenværende» vises de tre feltene samlet, fordi tallene bare går opp samlet. Andre grafer viser dem hver for seg.
+
+**Hvor mye er dette?** Faktaboblen regner sammenligningene fra feltets volum og produksjonen i siste hele år. Antall år er volumet delt på all produksjon på norsk sokkel det året. Kubene følger av volumet alene: 1 Sm³ er en kube på 1 × 1 × 1 meter.
 
 ## Datakilde
 
