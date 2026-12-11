@@ -18,21 +18,19 @@ import {
   toggleCategory,
 } from "../lib/category-filter";
 import {
+  DISCOVERY_CATEGORIES,
   SIZE_MEASURES,
+  discoveryCategory,
   measureOf,
   type SizeMeasure,
 } from "../lib/discoveries";
 import { formatNumber, formatVolume } from "../lib/format";
 import type { ShelfYear } from "../lib/fun-facts";
 import { type MapFocus, type MapSearchHit, sizeSearchItems } from "../lib/map-search";
-import { RESULT_GROUPS } from "../lib/results";
 import type { Well } from "../lib/wells";
 import type { DiscoveryFile, FieldProduction, SizeUnit } from "../types";
 
-const SIZE_CATEGORIES = RESULT_GROUPS.filter(
-  (group) =>
-    group.id === "olje" || group.id === "olje-gass" || group.id === "gass" || group.id === "ukjent",
-);
+const CATEGORY_IDS = DISCOVERY_CATEGORIES.map((group) => group.id);
 
 interface DiscoveryPanelProps {
   file: DiscoveryFile;
@@ -63,16 +61,20 @@ export function DiscoveryPanel({
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const focusToken = useRef(0);
 
-  const counted = useMemo(
+  const inView = useMemo(
     () => file.discoveries.filter((row) => inSelection(row.year, row.area, years, area)),
     [file, years, area],
+  );
+  const counted = useMemo(
+    () => applyCategoryFilter(inView, hiddenHc, (row) => discoveryCategory(row.hc)),
+    [inView, hiddenHc],
   );
   const sizedAll = useMemo(
     () => file.sizes.filter((row) => inSelection(row.year, row.area, years, area)),
     [file, years, area],
   );
   const sized = useMemo(
-    () => applyCategoryFilter(sizedAll, hiddenHc, (row) => row.hc),
+    () => applyCategoryFilter(sizedAll, hiddenHc, (row) => discoveryCategory(row.hc)),
     [sizedAll, hiddenHc],
   );
   const ranked = useMemo(
@@ -95,10 +97,14 @@ export function DiscoveryPanel({
     const counts: Record<string, number> = {};
     for (const row of sizedAll) {
       if (measureOf(row, measure) <= 0) continue;
-      counts[row.hc] = (counts[row.hc] ?? 0) + 1;
+      const category = discoveryCategory(row.hc);
+      if (category === "uten-type") continue;
+      counts[category] = (counts[category] ?? 0) + 1;
     }
-    return categoryLegend(SIZE_CATEGORIES, counts);
-  }, [sizedAll, measure]);
+    // Uten type har ofte ingen størrelse, og vises da ikke som sirkel.
+    counts["uten-type"] = inView.filter((row) => discoveryCategory(row.hc) === "uten-type").length;
+    return categoryLegend(DISCOVERY_CATEGORIES, counts);
+  }, [sizedAll, measure, inView]);
   const fieldCount = sized.filter((row) => row.kind === "felt").length;
   const undevelopedCount = sized.filter((row) => row.kind === "funn").length;
   const sumOe = sized.reduce((sum, row) => sum + row.oe, 0);
@@ -133,7 +139,7 @@ export function DiscoveryPanel({
             onArea={setArea}
             summary={formatFilterSummary(
               `${formatNumber(counted.length)} funn i utvalget`,
-              activeCategoryLabels(hiddenHc, SIZE_CATEGORIES),
+              activeCategoryLabels(hiddenHc, DISCOVERY_CATEGORIES),
             )}
           >
             <div className="flex flex-wrap gap-1 rounded-lg bg-paper p-1" role="radiogroup" aria-label="Størrelse">
@@ -230,7 +236,7 @@ export function DiscoveryPanel({
             hiddenCategories={hiddenHc}
             onToggleCategory={(id) => setHiddenHc((current) => toggleCategory(current, id))}
             onOnlyCategory={(id) =>
-              setHiddenHc(onlyCategory(id, SIZE_CATEGORIES.map((group) => group.id)))
+              setHiddenHc(onlyCategory(id, CATEGORY_IDS))
             }
             onShowAllCategories={() => setHiddenHc(showAllCategories())}
           />

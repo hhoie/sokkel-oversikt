@@ -35,14 +35,15 @@ export interface WellFile {
   wells: Wellbore[];
 }
 
-/** Hydrokarbontype på et funn, gruppert som brønnkartet. */
-export type HydrocarbonGroup = "olje" | "gass" | "olje-gass" | "ukjent";
+/** Hydrokarbontype på et funn. Uten registrert type er den uten-type. */
+export type HydrocarbonGroup = "olje" | "gass" | "olje-gass" | "uten-type";
 
 /** Et funn som bare brukes til å telle «antall funn». */
 export interface DiscoveryCount {
   id: number;
   year: number;
   area: string;
+  hc: HydrocarbonGroup;
 }
 
 export interface SizeMember {

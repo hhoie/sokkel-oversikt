@@ -13,12 +13,17 @@ import {
 import type { FeatureCollection, Point } from "geojson";
 import { areaLabel, type AreaId } from "../lib/areas";
 import type { CategoryItem } from "../lib/category-filter";
-import { measureOf, measureUnit, statusLabel, type SizeMeasure } from "../lib/discoveries";
+import {
+  DISCOVERY_CATEGORIES,
+  measureOf,
+  measureUnit,
+  statusLabel,
+  type SizeMeasure,
+} from "../lib/discoveries";
 import { addMaritimeBorders } from "../lib/map-borders";
 import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
 import { useSearchFocus } from "../lib/map-focus";
 import { useMapSupport } from "../lib/map-support";
-import { RESULT_GROUPS } from "../lib/results";
 import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
@@ -191,8 +196,8 @@ export function DiscoveryMap({
         });
 
         const colorMatch: unknown[] = ["match", ["get", "hc"]];
-        for (const group of RESULT_GROUPS) colorMatch.push(group.id, group.color);
-        colorMatch.push("#56B4E9");
+        for (const group of DISCOVERY_CATEGORIES) colorMatch.push(group.id, group.color);
+        colorMatch.push(DISCOVERY_CATEGORIES[DISCOVERY_CATEGORIES.length - 1].color);
 
         map.addLayer({
           id: "discoveries-hit",

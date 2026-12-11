@@ -16,7 +16,7 @@ import type {
   SizeMember,
   SizeUnit,
 } from "../types.ts";
-import { RESULT_GROUPS, type ResultId } from "./results.ts";
+import { RESULT_GROUPS } from "./results.ts";
 
 export const INCLUDED_IN_OTHER = "Included in other discovery";
 
@@ -28,10 +28,16 @@ export const SIZE_MEASURES: { id: SizeMeasure; label: string; unit: string }[] =
   { id: "oe", label: "Totalt o.e.", unit: "mill Sm³ o.e." },
 ];
 
-/** Samme Okabe–Ito-farger som brønnkartet, bare gruppene funn bruker. */
-export const HC_GROUPS = RESULT_GROUPS.filter(
-  (group) => group.id === "olje" || group.id === "gass" || group.id === "olje-gass",
-);
+/** Nøytral grå. Funn uten registrert type er ikke en av brønnfargene. */
+export const UNTYPED_COLOR = "#8C8C8C";
+
+/** Fargeforklaringen på Funn-fanen. */
+export const DISCOVERY_CATEGORIES = [
+  ...RESULT_GROUPS.filter(
+    (group) => group.id === "olje" || group.id === "olje-gass" || group.id === "gass",
+  ),
+  { id: "uten-type" as const, label: "Ikke registrert type", color: UNTYPED_COLOR },
+];
 
 const STATUS_LABELS: Record<string, string> = {
   Producing: "I produksjon",
@@ -156,12 +162,18 @@ export function hydrocarbonGroup(hc: string | null | undefined): HydrocarbonGrou
     case "OIL/CONDENSATE":
       return "olje-gass";
     default:
-      return "ukjent";
+      return "uten-type";
   }
 }
 
 export function hcColor(group: HydrocarbonGroup): string {
-  return RESULT_GROUPS.find((item) => item.id === (group as ResultId))?.color ?? "#56B4E9";
+  return DISCOVERY_CATEGORIES.find((item) => item.id === group)?.color ?? UNTYPED_COLOR;
+}
+
+/** Tom eller ukjent type hører til «Ikke registrert type». */
+export function discoveryCategory(hc: string | null | undefined): HydrocarbonGroup {
+  if (hc === "olje" || hc === "gass" || hc === "olje-gass") return hc;
+  return "uten-type";
 }
 
 export function statusLabel(status: string): string {
@@ -328,6 +340,7 @@ export function buildDiscoveries(
       id: discovery.id,
       year: discovery.year,
       area: normalizeArea(discovery.area),
+      hc: hydrocarbonGroup(discovery.hc),
     }))
     .sort((a, b) => a.id - b.id);
 

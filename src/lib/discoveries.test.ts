@@ -154,6 +154,7 @@ test("inkludert i annet funn og funn uten tall får ingen størrelse", () => {
 
   assert.equal(built.sizes.length, 0);
   assert.equal(built.discoveries.length, 2);
+  assert.equal(built.discoveries.find((row) => row.id === 2)?.hc, "uten-type");
 });
 
 test("eldre feltversjoner brukes ikke", () => {
@@ -178,6 +179,8 @@ test("havområde, hydrokarbon og feltnavn", () => {
   assert.equal(hydrocarbonGroup("GAS/CONDENSATE"), "gass");
   assert.equal(hydrocarbonGroup("OIL/GAS"), "olje-gass");
   assert.equal(hydrocarbonGroup("OIL/CONDENSATE"), "olje-gass");
+  assert.equal(hydrocarbonGroup(null), "uten-type");
+  assert.equal(hydrocarbonGroup(""), "uten-type");
   assert.equal(fieldDisplayName("JOHAN SVERDRUP"), "Johan Sverdrup");
   assert.equal(fieldDisplayName("GULLFAKS SØR"), "Gullfaks Sør");
   assert.equal(fieldDisplayName("ÅSGARD"), "Åsgard");
