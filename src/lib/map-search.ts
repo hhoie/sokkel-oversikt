@@ -1,4 +1,5 @@
 import { knownName } from "./discovery-name";
+import { licenceLabel } from "./licence";
 import { foldSearch } from "./search-text";
 import type { SizeUnit } from "../types";
 import type { Well } from "./wells";
@@ -144,6 +145,10 @@ export function wellSearchItems(wells: readonly Well[], visibleIds: ReadonlySet<
     pushText(texts, seen, well.name, "brønn", well.name, well.year);
     for (const track of well.tracks) {
       pushText(texts, seen, track.name, "brønn", track.name, track.year);
+      const code = track.licence?.trim();
+      if (code) pushText(texts, seen, code, "brønn", well.name, well.year);
+      const pretty = licenceLabel(code);
+      if (pretty) pushText(texts, seen, pretty, "brønn", well.name, well.year);
       pushKnownDiscovery(texts, seen, track.discoveryName, track.year);
     }
     pushKnownDiscovery(texts, seen, well.discoveryName, well.year);

@@ -48,7 +48,8 @@ export function AboutPage({
             Appen viser letebrønner, funn og produksjon på norsk sokkel siden 1966: hvor det er
             boret, hva brønnene fant, hvor store funnene er, og hva som er hentet opp. Den er laget
             for folk som vil ha oversikt uten å kjenne bransjen. Tallene er åpne data fra
-            Sokkeldirektoratet (NLOD) og oppdateres hver natt.
+            Sokkeldirektoratet (NLOD) og oppdateres hver natt. Grenselinjene i kartet er
+            Kartverket (CC BY 3.0).
           </p>
           {updatedAt && (
             <p>

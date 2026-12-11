@@ -13,6 +13,8 @@ function bore(partial: Pick<Wellbore, "id" | "name" | "well" | "track" | "year">
     discovery: false,
     discoveryName: null,
     discoveryId: null,
+    licence: null,
+    licenceId: null,
     area: "NORTH SEA",
     reentry: partial.track === "re-entry",
     lng: 2,

@@ -14,10 +14,12 @@ import type { FeatureCollection, Point } from "geojson";
 import { areaLabel, type AreaId } from "../lib/areas";
 import type { CategoryItem } from "../lib/category-filter";
 import { measureOf, measureUnit, statusLabel, type SizeMeasure } from "../lib/discoveries";
+import { addMaritimeBorders } from "../lib/map-borders";
 import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
 import { useSearchFocus } from "../lib/map-focus";
 import { useMapSupport } from "../lib/map-support";
 import { RESULT_GROUPS } from "../lib/results";
+import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { MapFrame } from "./MapFrame";
@@ -300,6 +302,7 @@ export function DiscoveryMap({
           map.getCanvas().style.cursor = "";
         });
 
+        addMaritimeBorders(map, "discoveries-hit");
         setMapEpoch((epoch) => epoch + 1);
       });
     } catch (error) {
@@ -351,7 +354,10 @@ export function DiscoveryMap({
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />
         ) : (
-          <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
+          <div className="relative">
+            <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
+            {support === true && <BorderCredit />}
+          </div>
         )
       }
       search={

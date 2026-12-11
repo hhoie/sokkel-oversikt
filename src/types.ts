@@ -8,6 +8,10 @@ export interface Wellbore {
   track: string;
   year: number;
   operator: string;
+  /** wlbProductionLicence, rå verdi som «065» eller «038 D». */
+  licence: string | null;
+  /** prlNpdidProductionLicence. Nøkkel til FactPages. */
+  licenceId: number | null;
   /** Råverdi fra wlbContent, for eksempel OIL eller DRY. */
   content: string | null;
   /** wlbDiscoveryWellbore = YES: brønnbanen påviste et nytt funn. */

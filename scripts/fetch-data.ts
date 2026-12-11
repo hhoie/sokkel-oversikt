@@ -8,7 +8,8 @@
  * Vi beholder bare feltene appen viser:
  *   wlbNpdidWellbore, wlbWellboreName, wlbWell, wlbDiskosWellboreType,
  *   wlbEntryYear, wlbDrillingOperator, wlbContent, wlbDiscoveryWellbore,
- *   wlbDiscovery, dscNpdidDiscovery, wlbMainArea, wlbReentry, wlbFactPageUrl
+ *   wlbDiscovery, dscNpdidDiscovery, wlbMainArea, wlbReentry, wlbFactPageUrl,
+ *   wlbProductionLicence, prlNpdidProductionLicence
  * wlbDiskosWellboreType trimmes. Geometri hentes i WGS84 med outSR=4326.
  *
  * Filter: wlbWellType = EXPLORATION, borestart fra 1966, og ikke
@@ -30,6 +31,10 @@ interface Wellbore {
   track: string;
   year: number;
   operator: string;
+  /** wlbProductionLicence, rå verdi som «065» eller «038 D». */
+  licence: string | null;
+  /** prlNpdidProductionLicence. */
+  licenceId: number | null;
   content: string | null;
   discovery: boolean;
   discoveryName: string | null;
@@ -73,6 +78,8 @@ const OUT_FIELDS = [
   "wlbFactPageUrl",
   "wlbReentry",
   "wlbStatus",
+  "wlbProductionLicence",
+  "prlNpdidProductionLicence",
 ].join(",");
 
 /** Tjenesten oppgir MaxRecordCount = 2000, så vi blar side for side. */
@@ -116,6 +123,8 @@ function toWell(input: {
   area: string | null;
   reentry: string | null;
   status: string | null;
+  licence: string | null;
+  licenceId: number | null;
   lng: number | null;
   lat: number | null;
   url: string | null;
@@ -132,6 +141,8 @@ function toWell(input: {
     track: input.track?.trim() ?? "",
     year: input.year,
     operator: input.operator,
+    licence: input.licence,
+    licenceId: input.licenceId,
     content: input.content,
     discovery: input.discovery === "YES",
     discoveryName: input.discoveryName,
@@ -199,6 +210,8 @@ async function fetchFromApi(): Promise<Wellbore[]> {
         area: blankToNull(attrs.wlbMainArea),
         reentry: blankToNull(attrs.wlbReentry),
         status: blankToNull(attrs.wlbStatus),
+        licence: blankToNull(attrs.wlbProductionLicence),
+        licenceId: numberOrNull(attrs.prlNpdidProductionLicence),
         lng: feature.geometry?.x ?? null,
         lat: feature.geometry?.y ?? null,
         url: blankToNull(attrs.wlbFactPageUrl),
@@ -299,6 +312,8 @@ async function fetchFromCsv(): Promise<Wellbore[]> {
       area: record.wlbMainArea || null,
       reentry: record.wlbReentry || null,
       status: record.wlbStatus || null,
+      licence: record.wlbProductionLicence || null,
+      licenceId: numberOrNull(record.prlNpdidProductionLicence),
       lng: numberOrNull(record.wlbEwDecDeg),
       lat: numberOrNull(record.wlbNsDecDeg),
       url: record.wlbFactPageUrl || null,
@@ -361,6 +376,66 @@ async function writeWells(): Promise<void> {
   console.log(`${wells.length} brønnbaner skrevet til public/data/wellbores.json (${source}).`);
 }
 
+/** Oppdaterer bare tillatelse i eksisterende fil, uten å hente funn og produksjon på nytt. */
+async function patchLicences(): Promise<void> {
+  const parsed = JSON.parse(readFileSync(outFile, "utf8")) as WellFile;
+  if (!Array.isArray(parsed.wells) || parsed.wells.length < 500) {
+    throw new Error("wellbores.json mangler brønnbaner. Kjør full henting først.");
+  }
+
+  const licences = new Map<number, { licence: string | null; licenceId: number | null }>();
+  let offset = 0;
+  for (let page = 0; page < 20; page += 1) {
+    const url = new URL(LAYER_QUERY);
+    url.searchParams.set("where", WHERE);
+    url.searchParams.set(
+      "outFields",
+      "wlbNpdidWellbore,wlbProductionLicence,prlNpdidProductionLicence",
+    );
+    url.searchParams.set("returnGeometry", "false");
+    url.searchParams.set("orderByFields", "wlbNpdidWellbore");
+    url.searchParams.set("resultOffset", String(offset));
+    url.searchParams.set("resultRecordCount", String(PAGE_SIZE));
+    url.searchParams.set("f", "json");
+
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`API svarte ${response.status} på side ${page + 1}.`);
+    const json = (await response.json()) as {
+      error?: { message?: string };
+      features?: ApiFeature[];
+    };
+    if (json.error) throw new Error(json.error.message ?? "API returnerte en feil.");
+    const features = json.features ?? [];
+    if (features.length === 0) break;
+    for (const feature of features) {
+      const id = Number(feature.attributes.wlbNpdidWellbore);
+      if (!Number.isFinite(id)) continue;
+      licences.set(id, {
+        licence: blankToNull(feature.attributes.wlbProductionLicence),
+        licenceId: numberOrNull(feature.attributes.prlNpdidProductionLicence),
+      });
+    }
+    console.log(`Tillatelser, side ${page + 1}: ${features.length} rader.`);
+    offset += features.length;
+    if (features.length < PAGE_SIZE) break;
+  }
+
+  if (licences.size < 500) {
+    throw new Error(`Bare ${licences.size} tillatelser. Avbryter så filen ikke blir tømt.`);
+  }
+
+  let matched = 0;
+  for (const well of parsed.wells) {
+    const found = licences.get(well.id);
+    well.licence = found?.licence ?? null;
+    well.licenceId = found?.licenceId ?? null;
+    if (found) matched += 1;
+  }
+
+  writeFileSync(outFile, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
+  console.log(`Tillatelse satt på ${matched} av ${parsed.wells.length} brønnbaner.`);
+}
+
 async function main(): Promise<void> {
   const failures: string[] = [];
   try {
@@ -383,7 +458,8 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
+const run = process.argv.includes("--licences") ? patchLicences : main;
+run().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

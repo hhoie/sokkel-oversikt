@@ -15,6 +15,7 @@ En brønn er ett hull fra havbunnen; en brønnbane er én «gren» boret ned fra
 | Gjenåpning | Man kommer tilbake til en gammel brønnbane senere og borer videre. Får bokstaven R. |
 | Skråboret brønnbane | Hovedbanen er med vilje boret på skrå. Får bokstaven S, men er ikke et sidesteg. |
 | Brønnhode | Toppen av brønnen på havbunnen. Alle banene i samme brønn starter her, derfor én prikk på kartet. |
+| Utvinningstillatelse (PL) | Nummeret på tillatelsen brønnen ble boret i, f.eks. PL 065. Lenken åpner tillatelsen på FactPages. En sidestegsbane kan ligge i en annen tillatelse enn hovedbanen, og da vises den på banen. |
 
 ## Brønnavn
 
@@ -66,7 +67,7 @@ Et funn som blir bygget ut, blir (en del av) et felt. Da er det feltet Sodir reg
 | Ord | Betydning |
 | --- | --- |
 | Felt | Ett eller flere funn som er bygget ut for produksjon, f.eks. Troll eller Oseberg. |
-| Hovedfunn | Funnet et felt er bygget rundt. Appen plasserer feltets sirkel der. Oseberg-feltet har flere funn, med 30/6-1 Oseberg som hovedfunn. |
+| Hovedfunn | Funnet et felt er bygget rundt. Appen plasserer feltets sirkel der, og hele feltets størrelse krediteres brønnen som fant hovedfunnet. Ved to hovedfunn brukes det eldste. Oseberg-feltet har flere funn, med 30/6-1 Oseberg som hovedfunn. |
 | Inngår i annet funn | Funnets ressurser er regnet med i et annet funn, f.eks. Troll Øst i Troll Vest. Får ingen egen sirkel. |
 | Status | Hvor langt funnet er kommet: i produksjon, godkjent, i avklaringsfase, sannsynlig men uavklart, ikke evaluert, lite sannsynlig, nedstengt. |
 | Ressursklasse | Sodirs inndeling av hvor modent et anslag er. I dataene: 4 = utvinning i avklaringsfase, 5 = sannsynlig men uavklart, 7 = ikke evaluert. F = første utbyggingsprosjekt. |
@@ -115,7 +116,7 @@ Samlet per selskap slår sammen navn på samme selskap (samme organisasjonsnumme
 
 ## Data og app
 
-All data kommer fra Sokkeldirektoratets åpne datatjeneste, hentet hver natt og lagret som statiske filer.
+All data om brønner, funn og produksjon kommer fra Sokkeldirektoratets åpne datatjeneste, hentet hver natt og lagret som statiske filer. Grenselinjene er Kartverkets «Norges maritime grenser» (CC BY 3.0), lastet ned én gang.
 
 | Ord | Betydning |
 | --- | --- |
@@ -132,4 +133,5 @@ All data kommer fra Sokkeldirektoratets åpne datatjeneste, hentet hver natt og 
 | wlbDiscovery | Funnet brønnbanen er knyttet til. Appen henter funnavnet herfra. |
 | wlbDiscoveryWellbore | YES = denne banen påviste et nytt funn. |
 | WGS84 / ED50 | To koordinatsystemer. Kartet bruker WGS84. Sodir leverer ED50 som standard; forskjellen er om lag 100 meter. |
+| Avgrensningslinje | Avtalt grense mot et naboland, eller yttergrensen for kontinentalsokkelen. Vises som en stiplet linje i kartet, under brønnene og funnene. Kilde: Kartverket (CC BY 3.0). |
 | Okabe–Ito | Fargepalett som også kan skilles av fargeblinde. |

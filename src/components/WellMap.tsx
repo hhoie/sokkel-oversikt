@@ -17,6 +17,8 @@ setWorkerUrl(maplibreWorkerUrl);
 import { operatorAside } from "../data/company-history";
 import { operatorGroupNote } from "../data/operator-groups";
 import { areaLabel, type AreaId } from "../lib/areas";
+import { cardLicence, extraTrackLicence } from "../lib/licence";
+import { addMaritimeBorders } from "../lib/map-borders";
 import {
   discoveryHeading,
   discoveryStatus,
@@ -31,6 +33,7 @@ import { useSearchFocus } from "../lib/map-focus";
 import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
 import { trackLabel, type Well } from "../lib/wells";
 import { useMapSupport } from "../lib/map-support";
+import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { MapFrame } from "./MapFrame";
@@ -164,6 +167,7 @@ export function WellMap({
   });
 
   const selected = wells.find((well) => well.name === selectedId) ?? null;
+  const licence = selected ? cardLicence(selected) : null;
   const heading = selected ? discoveryHeading(selected.discoveryName, selected.discovery) : null;
   const operatorNote = selected
     ? operatorAside(selected.operator, operatorGroupNote(selected.operator))
@@ -302,6 +306,7 @@ export function WellMap({
           map.getCanvas().style.cursor = "";
         });
 
+        addMaritimeBorders(map, "wells-hit");
         setStyleReady(true);
       });
     } catch (error) {
@@ -354,7 +359,10 @@ export function WellMap({
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />
         ) : (
-          <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
+          <div className="relative">
+            <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
+            {support === true && <BorderCredit />}
+          </div>
         )
       }
       search={
@@ -362,7 +370,7 @@ export function WellMap({
           items={searchItems}
           onPick={onSearchPick}
           label="Søk i brønnkartet"
-          placeholder="Søk brønn eller funn"
+          placeholder="Søk brønn, funn eller PL"
         />
       }
       legend={
@@ -409,6 +417,24 @@ export function WellMap({
                 )}
               </dd>
             </div>
+            {licence && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">
+                  Tillatelse
+                  <TermInfo term="Utvinningstillatelse (PL)" label="utvinningstillatelse" />
+                </dt>
+                <dd>
+                  <a
+                    className="font-medium text-fjord underline-offset-2 hover:underline"
+                    href={licence.href}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {licence.label}
+                  </a>
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Resultat</dt>
               <dd className="font-medium">{resultLabel(resultOf(selected.content))}</dd>
@@ -435,6 +461,7 @@ export function WellMap({
                 : knownName(track.discoveryName)
                   ? track.discoveryName
                   : selected.discoveryName;
+              const trackPl = extraTrackLicence(track, selected.representative);
               return (
                 <li
                   key={track.id}
@@ -457,6 +484,19 @@ export function WellMap({
                   </div>
                   <div className="text-xs text-muted">
                     {trackLabel(track.track)}
+                    {trackPl && (
+                      <>
+                        {" · "}
+                        <a
+                          className="text-fjord underline-offset-2 hover:underline"
+                          href={trackPl.href}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {trackPl.label}
+                        </a>
+                      </>
+                    )}
                     {" · "}
                     <TrackResult
                       content={track.content}

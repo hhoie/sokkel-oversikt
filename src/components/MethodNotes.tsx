@@ -81,7 +81,9 @@ export function MethodNotes({
           </li>
           <li>
             Utbygde funn vises med hele feltets volum, regnet én gang. Flere funn kan inngå i samme
-            felt.
+            felt. «Brønnene som fant mest» krediterer hele feltet til brønnen som fant
+            hovedfunnet. Ved to hovedfunn brukes det eldste. Mest produsert er samlet netto
+            produksjon, og Sleipner-feltene står hver for seg.
           </li>
           <li>
             Funn som ikke er bygget ut, er anslag med usikkerhet, i ressursklasse 4–7. Heltrukken

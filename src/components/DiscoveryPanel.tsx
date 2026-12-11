@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Filters } from "./Filters";
 import { DiscoveryList } from "./DiscoveryList";
 import { DiscoveryMap } from "./DiscoveryMap";
+import { FinderList } from "./FinderList";
 import { MapBoundary } from "./ErrorBoundary";
 import { DiscoveryTimeline } from "./DiscoveryTimeline";
 import { MethodLink, type MethodAnchor } from "./MethodNotes";
@@ -25,7 +26,8 @@ import { formatNumber, formatVolume } from "../lib/format";
 import type { ShelfYear } from "../lib/fun-facts";
 import { type MapFocus, type MapSearchHit, sizeSearchItems } from "../lib/map-search";
 import { RESULT_GROUPS } from "../lib/results";
-import type { DiscoveryFile, SizeUnit } from "../types";
+import type { Well } from "../lib/wells";
+import type { DiscoveryFile, FieldProduction, SizeUnit } from "../types";
 
 const SIZE_CATEGORIES = RESULT_GROUPS.filter(
   (group) =>
@@ -34,11 +36,23 @@ const SIZE_CATEGORIES = RESULT_GROUPS.filter(
 
 interface DiscoveryPanelProps {
   file: DiscoveryFile;
+  wells: Well[];
+  fields: FieldProduction[];
+  productionReady: boolean;
   onOpenAbout: (anchor: MethodAnchor) => void;
+  onOpenWell: (wellId: string) => void;
   shelf: ShelfYear | null;
 }
 
-export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps) {
+export function DiscoveryPanel({
+  file,
+  wells,
+  fields,
+  productionReady,
+  onOpenAbout,
+  onOpenWell,
+  shelf,
+}: DiscoveryPanelProps) {
   const bounds = useMemo(() => yearBounds(file.discoveries), [file]);
   const [years, setYears] = useState<[number, number]>([bounds.min, bounds.max]);
   const [area, setArea] = useState<AreaId>("alle");
@@ -221,6 +235,13 @@ export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps
             onShowAllCategories={() => setHiddenHc(showAllCategories())}
           />
         </MapBoundary>
+        <FinderList
+          rows={sizedAll}
+          wells={wells}
+          fields={fields}
+          productionReady={productionReady}
+          onOpenWell={onOpenWell}
+        />
         <div className="grid gap-3 lg:grid-cols-2">
           <DiscoveryTimeline rows={ranked} measure={measure} labeledIds={labeled} />
           <DiscoveryList

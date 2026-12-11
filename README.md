@@ -59,9 +59,13 @@ Brønnbanene ligger i lag **5000**, `wellbore`. Det inneholder også utbyggingsb
 | `wlbMainArea` | `NORTH SEA`, `NORWEGIAN SEA`, `BARENTS SEA` |
 | `wlbReentry` | Om brønnbanen er gjenåpnet. Samme skille som `re-entry` |
 | `wlbFactPageUrl` | Lenke til FactPages for brønnbanen |
+| `wlbProductionLicence` | Utvinningstillatelsen brønnen ble boret i, f.eks. `065` eller `038 D`. Vises som PL 065 |
+| `prlNpdidProductionLicence` | Id til tillatelsen. Lenken går til FactPages |
 | geometri med `outSR=4326` | Lengde- og breddegrad i WGS84. Kartet bruker hovedbanens punkt |
 
 Tjenesten gir maks 2000 rader per kall. `scripts/fetch-data.ts` blar med `resultOffset` til siden er mindre enn det.
+
+Grenselinjene i kartet kommer fra Kartverkets datasett Norges maritime grenser (CC BY 3.0): avtalt avgrensningslinje for kontinentalsokkel, yttergrense for kontinentalsokkel, og avtalt avgrensningslinje mot nabolandene (deriblant Storbritannia og Danmark i Nordsjøen). `scripts/fetch-borders.ts` henter dem som vektor (WGS84), forenkler geometrien og skriver `public/data/borders.geojson`. Grensene endres nesten aldri, så skriptet kjøres ikke i nattjobben. Kreditering i kartet: Grenser: Kartverket (CC BY 3.0).
 
 Innhold gruppert for farge (verdiene er de som finnes i laget):
 

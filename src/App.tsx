@@ -198,6 +198,18 @@ export default function App() {
     setFocus({ id: hit.id, lng: hit.lng, lat: hit.lat, token: focusToken.current });
   }
 
+  function openDiscoveryWell(wellName: string) {
+    const well = wells.find(
+      (item) => item.name === wellName || item.tracks.some((track) => track.name === wellName),
+    );
+    if (!well) return;
+    if (!shown.some((item) => item.name === well.name)) resetWellFilters();
+    setSelectedId(well.name);
+    focusToken.current += 1;
+    setFocus({ id: well.name, lng: well.lng, lat: well.lat, token: focusToken.current });
+    setTab("bronn");
+  }
+
   return (
     <GlossaryFactsProvider facts={glossaryFacts}>
     <div className="min-h-svh bg-paper text-ink">
@@ -327,7 +339,15 @@ export default function App() {
           )}
 
           {discoveries && (
-            <DiscoveryPanel file={discoveries} onOpenAbout={openAbout} shelf={shelf} />
+            <DiscoveryPanel
+              file={discoveries}
+              wells={wells}
+              fields={production?.fields ?? []}
+              productionReady={production != null}
+              onOpenAbout={openAbout}
+              onOpenWell={openDiscoveryWell}
+              shelf={shelf}
+            />
           )}
         </ErrorBoundary>
       )}
