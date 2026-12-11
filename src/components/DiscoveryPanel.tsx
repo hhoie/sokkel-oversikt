@@ -13,14 +13,16 @@ import {
   type SizeMeasure,
 } from "../lib/discoveries";
 import { formatNumber, formatVolume } from "../lib/format";
+import type { ShelfYear } from "../lib/fun-facts";
 import type { DiscoveryFile, SizeUnit } from "../types";
 
 interface DiscoveryPanelProps {
   file: DiscoveryFile;
   onOpenAbout: (anchor: MethodAnchor) => void;
+  shelf: ShelfYear | null;
 }
 
-export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
+export function DiscoveryPanel({ file, onOpenAbout, shelf }: DiscoveryPanelProps) {
   const bounds = useMemo(() => yearBounds(file.discoveries), [file]);
   const [years, setYears] = useState<[number, number]>([bounds.min, bounds.max]);
   const [area, setArea] = useState<AreaId>("alle");
@@ -47,6 +49,8 @@ export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
     [sized, measure],
   );
   const visibleSelection = ranked.some((row) => row.id === selectedId) ? selectedId : null;
+  const fieldCount = sized.filter((row) => row.kind === "felt").length;
+  const undevelopedCount = sized.filter((row) => row.kind === "funn").length;
   const sumOe = sized.reduce((sum, row) => sum + row.oe, 0);
   const largest = ranked[0] ?? null;
   const labeled = new Set(ranked.slice(0, 10).map((row) => row.id));
@@ -105,9 +109,17 @@ export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
             hint="Alle funn registrert hos Sodir, også fra andre brønntyper"
           />
           <Kpi
-            label="Med kjent størrelse"
+            label={
+              <>
+                Med størrelse
+                <TermInfo
+                  text="Funn som er bygget ut sammen, har én størrelse for hele feltet, så feltet telles én gang. Funn som ikke er bygget ut, har eget anslag. Resten av funnene inngår i et felt eller mangler anslag."
+                  label="med størrelse"
+                />
+              </>
+            }
             value={formatNumber(sized.length)}
-            hint="Felt én gang, ellers eget anslag"
+            hint={`${formatNumber(fieldCount)} felt og ${formatNumber(undevelopedCount)} funn som ikke er bygget ut`}
           />
           <Kpi
             label={
@@ -145,6 +157,7 @@ export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
             selectedId={visibleSelection}
             onSelect={setSelectedId}
             area={area}
+            shelf={shelf}
           />
         </MapBoundary>
         <div className="grid gap-3 lg:grid-cols-2">

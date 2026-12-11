@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { createPortal } from "react-dom";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Legend,
   Line,
@@ -13,6 +12,7 @@ import {
   Treemap,
   XAxis,
   YAxis,
+  type TreemapNode,
 } from "recharts";
 import { AREA_OPTIONS, areaLabel, type AreaId } from "../lib/areas";
 import { formatNumber, formatPercent, formatShortDate, formatVolume } from "../lib/format";
@@ -36,10 +36,16 @@ import {
   statusLabel,
   yearFraction,
   type Product,
+  type ReserveBar,
+  type StackFieldAmount,
+  type StackPoint,
+  type StackSeries,
 } from "../lib/production";
+import { shelfProductionOeMill } from "../lib/fun-facts";
 import type { FieldProduction, ProductionFile } from "../types";
 import { Filters } from "./Filters";
 import { MethodLink, type MethodAnchor } from "./MethodNotes";
+import { VolumeFacts } from "./VolumeFacts";
 
 const wholePercent = new Intl.NumberFormat("nb-NO", {
   style: "percent",
@@ -95,8 +101,6 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
     file.ytdYear != null && file.throughMonth != null
       ? `${unit}, t.o.m. ${monthName(file.throughMonth)}`
       : "ikke rapportert";
-
-  const stackData = stack.points.map((point) => ({ year: point.year, ...point.values }));
 
   return (
     <>
@@ -187,64 +191,21 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
           <h2 className="text-base font-semibold text-ink">Produksjon per år</h2>
           <p className="mb-3 text-sm text-muted">
             De 10 største feltene i perioden, resten som Andre felt. Til og med{" "}
-            {file.lastCompleteYear}, i {unit}
+            {file.lastCompleteYear}, i {unit}. Klikk et felt i forklaringen for å se bare det.
           </p>
-          <div className="h-96">
-            {stack.series.length === 0 ? (
-              <p className="text-sm text-muted">Ingen produksjon i utvalget.</p>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stackData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#e6eef2" />
-                  <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
-                  <YAxis
-                    tick={{ fontSize: 12, fill: "#5c6b7a" }}
-                    width={48}
-                    tickFormatter={(value) => formatNumber(Number(value))}
-                  />
-                  <Tooltip
-                    content={(props) => (
-                      <StackTip
-                        active={props.active}
-                        label={typeof props.label === "number" || typeof props.label === "string" ? props.label : undefined}
-                        payload={props.payload?.map((item) => ({
-                          name: item.name == null ? undefined : String(item.name),
-                          value: Number(item.value ?? 0),
-                          color: typeof item.color === "string" ? item.color : undefined,
-                          dataKey:
-                            typeof item.dataKey === "string" || typeof item.dataKey === "number"
-                              ? item.dataKey
-                              : undefined,
-                        }))}
-                        unit={unit}
-                        series={stack.series}
-                      />
-                    )}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  {stack.series.map((item) => (
-                    <Area
-                      key={item.key}
-                      type="linear"
-                      dataKey={item.key}
-                      name={item.name}
-                      stackId="produksjon"
-                      stroke={item.color}
-                      fill={item.color}
-                      fillOpacity={item.key === "other" ? 0.55 : 0.9}
-                    />
-                  ))}
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </div>
+          {stack.series.length === 0 ? (
+            <p className="text-sm text-muted">Ingen produksjon i utvalget.</p>
+          ) : (
+            <YearStack series={stack.series} points={stack.points} others={stack.others} unit={unit} />
+          )}
         </article>
 
         <section className="grid gap-3 lg:grid-cols-2">
           <article className="rounded-2xl border border-line bg-white p-4">
             <h2 className="text-base font-semibold text-ink">Produsert mot gjenværende</h2>
             <p className="mb-3 text-sm text-muted">
-              Topp 15 etter opprinnelig utvinnbart. Mørkt er produsert til og med{" "}
+              Topp 15 etter opprinnelig utvinnbart, og stolpen rekker til det volumet. Mørkt er
+              produsert til og med{" "}
               {file.reservesAsOf ? formatShortDate(file.reservesAsOf) : "siste hele år"}. Lyst er
               gjenværende per samme dato. Prosenten er produsert delt på opprinnelig utvinnbart.
             </p>
@@ -252,40 +213,7 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
               {bars.length === 0 ? (
                 <p className="text-sm text-muted">Ingen felt med anslag i utvalget.</p>
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={bars.map((bar) => ({
-                      ...bar,
-                      label: `${bar.name} ${wholePercent.format(bar.share)} produsert`,
-                    }))}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 8, bottom: 0 }}
-                    barCategoryGap={6}
-                  >
-                    <CartesianGrid horizontal={false} stroke="#e6eef2" />
-                    <XAxis
-                      type="number"
-                      tick={{ fontSize: 12, fill: "#5c6b7a" }}
-                      tickFormatter={(value) => formatNumber(Number(value))}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="label"
-                      width={188}
-                      tick={{ fontSize: 11, fill: "#142033" }}
-                    />
-                    <Tooltip
-                      contentStyle={tooltipStyle}
-                      formatter={(value, name) => [
-                        `${formatVolume(Number(value ?? 0))} mill Sm³ o.e.`,
-                        String(name),
-                      ]}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="produced" name="Produsert" stackId="volum" fill="#0c3d4e" />
-                    <Bar dataKey="remaining" name="Gjenværende" stackId="volum" fill="#c5dbe3" />
-                  </BarChart>
-                </ResponsiveContainer>
+                <ReserveChart bars={bars} />
               )}
             </div>
           </article>
@@ -384,17 +312,26 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
                   dataKey="value"
                   nameKey="name"
                   stroke="#fff"
+                  nodeGap={2}
+                  content={ShareTile}
+                  label={false}
                   isAnimationActive={false}
                 >
                   <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(value, _name, item) => {
-                      const share = (item.payload as { share?: number } | undefined)?.share ?? 0;
-                      return [
-                        `${formatVolume(Number(value ?? 0))} ${unit} · ${formatPercent(share)}`,
-                        String(item.payload?.name ?? ""),
-                      ];
-                    }}
+                    content={(props) => (
+                      <ShareTip
+                        active={props.active}
+                        payload={props.payload?.map((item) => {
+                          const row = item.payload as { name?: unknown; value?: unknown; share?: unknown } | undefined;
+                          return {
+                            name: typeof row?.name === "string" ? row.name : "",
+                            value: Number(row?.value ?? item.value ?? 0),
+                            share: typeof row?.share === "number" ? row.share : 0,
+                          };
+                        })}
+                        unit={unit}
+                      />
+                    )}
                   />
                 </Treemap>
               </ResponsiveContainer>
@@ -432,22 +369,170 @@ function Kpi({
   );
 }
 
+function YearStack({
+  series,
+  points,
+  others,
+  unit,
+}: {
+  series: StackSeries[];
+  points: StackPoint[];
+  others: StackFieldAmount[];
+  unit: string;
+}) {
+  const othersListId = useId();
+  const [isolatedKey, setIsolatedKey] = useState<string | null>(null);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const isolated = series.some((item) => item.key === isolatedKey) ? isolatedKey : null;
+  const showOthers = othersOpen && others.length > 0;
+  const drawn = isolated ? series.filter((item) => item.key === isolated) : series;
+  const data = points.map((point) => {
+    if (!isolated) return { year: point.year, ...point.values };
+    return { year: point.year, [isolated]: point.values[isolated] ?? 0 };
+  });
+
+  useEffect(() => {
+    if (isolatedKey && !series.some((item) => item.key === isolatedKey)) setIsolatedKey(null);
+  }, [isolatedKey, series]);
+
+  function onLegend(key: string) {
+    if (key === "other") {
+      setIsolatedKey(null);
+      setOthersOpen((open) => !open);
+      return;
+    }
+    setOthersOpen(false);
+    setIsolatedKey((current) => (current === key ? null : key));
+  }
+
+  return (
+    <>
+      <div className="h-96">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="#e6eef2" />
+            <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
+            <YAxis
+              tick={{ fontSize: 12, fill: "#5c6b7a" }}
+              width={48}
+              tickFormatter={(value) => formatNumber(Number(value))}
+            />
+            <Tooltip
+              content={(props) => (
+                <StackTip
+                  active={props.active}
+                  label={
+                    typeof props.label === "number" || typeof props.label === "string"
+                      ? props.label
+                      : undefined
+                  }
+                  payload={props.payload?.map((item) => ({
+                    name: item.name == null ? undefined : String(item.name),
+                    value: Number(item.value ?? 0),
+                    color: typeof item.color === "string" ? item.color : undefined,
+                    dataKey:
+                      typeof item.dataKey === "string" || typeof item.dataKey === "number"
+                        ? item.dataKey
+                        : undefined,
+                  }))}
+                  unit={unit}
+                  series={series}
+                  points={points}
+                />
+              )}
+            />
+            {drawn.map((item) => (
+              <Area
+                key={item.key}
+                type="linear"
+                dataKey={item.key}
+                name={item.name}
+                stackId="produksjon"
+                stroke={item.color}
+                fill={item.color}
+                fillOpacity={item.key === "other" ? 0.55 : 0.9}
+              />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
+        {isolated && (
+          <button
+            type="button"
+            className="rounded-md px-1.5 py-1 text-xs font-medium text-fjord hover:bg-paper"
+            onClick={() => setIsolatedKey(null)}
+          >
+            Vis alle
+          </button>
+        )}
+        {series.map((item) => {
+          const active = item.key === isolated || (item.key === "other" && showOthers);
+          const dimmed = isolated != null && item.key !== isolated;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs ${
+                active ? "bg-paper font-medium text-ink ring-1 ring-line" : "text-ink hover:bg-paper"
+              } ${dimmed ? "opacity-45" : ""}`}
+              aria-pressed={item.key === "other" ? undefined : item.key === isolated}
+              aria-expanded={item.key === "other" ? showOthers : undefined}
+              aria-controls={item.key === "other" && showOthers ? othersListId : undefined}
+              onClick={() => onLegend(item.key)}
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-sm"
+                style={{ backgroundColor: item.color, opacity: item.key === "other" ? 0.55 : 1 }}
+              />
+              {item.name}
+            </button>
+          );
+        })}
+      </div>
+      {showOthers && (
+        <div id={othersListId} className="mt-3 rounded-xl border border-line">
+          <p className="border-b border-line px-3 py-2 text-sm font-medium text-ink">
+            Andre felt i perioden ({formatNumber(others.length)})
+          </p>
+          <ul className="max-h-60 overflow-y-auto px-3 py-1">
+            {others.map((field) => (
+              <li
+                key={field.id}
+                className="flex items-baseline justify-between gap-3 py-0.5 text-sm"
+              >
+                <span className="text-ink">{field.name}</span>
+                <span className="tabular-nums text-muted">
+                  {formatVolume(field.value)} {unit}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 function StackTip({
   active,
   payload,
   label,
   unit,
   series,
+  points,
 }: {
   active?: boolean;
   payload?: ReadonlyArray<{ name?: string; value?: number; color?: string; dataKey?: string | number }>;
   label?: string | number;
   unit: string;
   series: { key: string; name: string }[];
+  points: StackPoint[];
 }) {
   if (!active || !payload || payload.length === 0) return null;
   const rows = payload
     .map((item) => ({
+      key: String(item.dataKey ?? item.name ?? ""),
       name: item.name ?? series.find((entry) => entry.key === String(item.dataKey))?.name ?? "",
       value: Number(item.value ?? 0),
       color: item.color ?? OTHER_FIELDS_COLOR,
@@ -456,22 +541,145 @@ function StackTip({
     .sort((a, b) => b.value - a.value);
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   if (total === 0) return null;
+  const yearOthers = points.find((point) => point.year === Number(label))?.others ?? [];
+  const topOthers = yearOthers.slice(0, 5);
+  const restOthers = yearOthers.length - topOthers.length;
   return (
     <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm shadow-sm">
       <p className="font-medium text-ink">{label}</p>
       <ul className="mt-1 space-y-0.5">
         {rows.map((row) => (
-          <li key={row.name} className="flex items-baseline justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 text-ink">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
-              {row.name}
-            </span>
-            <span className="tabular-nums text-muted">
-              {formatVolume(row.value)} {unit} · {formatPercent(row.value / total)}
-            </span>
+          <li key={row.key}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="inline-flex items-center gap-1.5 text-ink">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
+                {row.name}
+              </span>
+              <span className="tabular-nums text-muted">
+                {formatVolume(row.value)} {unit} · {formatPercent(row.value / total)}
+              </span>
+            </div>
+            {row.key === "other" && topOthers.length > 0 && (
+              <ul className="mt-0.5 ml-3.5 space-y-0.5">
+                {topOthers.map((field) => (
+                  <li key={field.id} className="flex items-baseline justify-between gap-3">
+                    <span className="text-ink">{field.name}</span>
+                    <span className="tabular-nums text-muted">
+                      {formatVolume(field.value)} {unit} · {formatPercent(field.value / total)}
+                    </span>
+                  </li>
+                ))}
+                {restOthers > 0 && <li className="text-muted">+ {formatNumber(restOthers)} andre</li>}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+const TILE_FONT = '12px "Segoe UI", "Helvetica Neue", sans-serif';
+const TILE_SIZE = 12;
+const TILE_PAD_X = 6;
+const TILE_PAD_Y = 4;
+let tileMeasure: CanvasRenderingContext2D | null = null;
+
+function tileLabelWidth(text: string): number {
+  if (tileMeasure == null && typeof document !== "undefined") {
+    tileMeasure = document.createElement("canvas").getContext("2d");
+    if (tileMeasure) tileMeasure.font = TILE_FONT;
+  }
+  if (!tileMeasure) return text.length * 7;
+  return tileMeasure.measureText(text).width;
+}
+
+function channelLuminance(pair: string): number {
+  const value = parseInt(pair, 16) / 255;
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+}
+
+function tileLuminance(fill: string): number {
+  const hex = fill.trim().replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return 0;
+  return (
+    0.2126 * channelLuminance(hex.slice(0, 2)) +
+    0.7152 * channelLuminance(hex.slice(2, 4)) +
+    0.0722 * channelLuminance(hex.slice(4, 6))
+  );
+}
+
+function tileTextFill(fill: string): string {
+  const background = tileLuminance(fill);
+  const white = 1.05 / (background + 0.05);
+  const ink = (background + 0.05) / (tileLuminance("#142033") + 0.05);
+  return white >= ink ? "#ffffff" : "#142033";
+}
+
+/** Andeler under 0,05 % ville ellers blitt avrundet til 0 %. */
+function formatShare(share: number): string {
+  if (share > 0 && share < 0.0005) return "< 0,1 %";
+  return formatPercent(share);
+}
+
+function ShareTile(node: TreemapNode): ReactElement {
+  if (node.depth !== 1 || node.width <= 0 || node.height <= 0) return <g />;
+  const fill = typeof node.fill === "string" ? node.fill : OTHER_FIELDS_COLOR;
+  const name = node.name;
+  const share = typeof node.share === "number" ? node.share : 0;
+  const showName =
+    name.length > 0 &&
+    tileLabelWidth(name) + TILE_PAD_X * 2 <= node.width &&
+    TILE_SIZE + TILE_PAD_Y * 2 <= node.height;
+  return (
+    <g>
+      <rect
+        x={node.x}
+        y={node.y}
+        width={node.width}
+        height={node.height}
+        fill={fill}
+        stroke="#ffffff"
+        strokeWidth={2}
+        role="img"
+        aria-label={`${name}, ${formatShare(share)}`}
+        data-recharts-item-index={String(node.tooltipIndex)}
+      />
+      {showName && (
+        <text
+          x={node.x + node.width / 2}
+          y={node.y + node.height / 2}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={tileTextFill(fill)}
+          fontSize={TILE_SIZE}
+          fontFamily='Segoe UI, "Helvetica Neue", sans-serif'
+          pointerEvents="none"
+        >
+          {name}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function ShareTip({
+  active,
+  payload,
+  unit,
+}: {
+  active?: boolean;
+  payload?: ReadonlyArray<{ name: string; value: number; share: number }>;
+  unit: string;
+}) {
+  const row = active ? payload?.[0] : undefined;
+  if (!row || !row.name) return null;
+  return (
+    <div className="rounded-xl border border-line bg-white px-3 py-2 text-sm shadow-sm">
+      <p className="font-medium text-ink">{row.name}</p>
+      <p className="tabular-nums text-muted">
+        {formatShare(row.share)} · {formatVolume(row.value)} {unit}
+      </p>
     </div>
   );
 }
@@ -581,6 +789,13 @@ function FieldCurve({
           ? ` Hittil i ${file.ytdYear}: ${formatVolume(ytd)} ${unit}`
           : ""}
       </p>
+      {field.recoverableOe != null && field.recoverableOe > 0 && (
+        <VolumeFacts
+          name={field.name}
+          millSm3Oe={field.recoverableOe}
+          shelf={{ oeMill: shelfProductionOeMill(file) }}
+        />
+      )}
       {points.length === 0 ? (
         <p className="mt-2 text-sm text-muted">Feltet har ingen produksjon i et helt år.</p>
       ) : (
@@ -612,6 +827,279 @@ function FieldCurve({
         </div>
       )}
     </div>
+  );
+}
+
+const PRODUCED_COLOR = "#0c3d4e";
+const REMAINING_COLOR = "#c5dbe3";
+const RESERVE_COLUMNS = "grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)]";
+
+const SLEIPNER_BAR_NOTE =
+  "Gass fra Sleipner Vest og Gungne prosesseres og selges via Sleipner Øst. Feltene vises samlet fordi produksjonen er ført på tvers av dem.";
+
+function barNotes(bar: ReserveBar): { key: string; label: string; text: string }[] {
+  const notes: { key: string; label: string; text: string }[] = [];
+  if (bar.combined) {
+    notes.push({ key: "samlet", label: "Sleipner-området", text: SLEIPNER_BAR_NOTE });
+  }
+  if (bar.deviation) {
+    notes.push({
+      key: "avvik",
+      label: bar.name,
+      text: `Produsert ${formatVolume(bar.produced)}, gjenværende ${formatVolume(bar.remaining)} og opprinnelig utvinnbart ${formatVolume(bar.recoverable)} mill Sm³ o.e. Summen avviker mer enn 5 % fra opprinnelig utvinnbart.`,
+    });
+  }
+  return notes;
+}
+
+function reserveAxis(max: number): { domain: number; ticks: number[] } {
+  if (!(max > 0)) return { domain: 1, ticks: [0, 1] };
+  const rough = max / 4;
+  const pow = 10 ** Math.floor(Math.log10(rough));
+  const step =
+    [1, 2, 2.5, 5, 10].map((factor) => factor * pow).find((value) => value >= rough) ?? pow * 10;
+  const ticks: number[] = [];
+  for (let value = 0; value <= max + step * 0.001; value += step) {
+    ticks.push(Math.round(value * 1e6) / 1e6);
+  }
+  const last = ticks[ticks.length - 1] ?? 0;
+  if (last <= max) ticks.push(Math.round((last + step) * 1e6) / 1e6);
+  return { domain: ticks[ticks.length - 1] || max, ticks };
+}
+
+function ReserveChart({ bars }: { bars: ReserveBar[] }) {
+  const [hoverId, setHoverId] = useState<number | null>(null);
+  const max = Math.max(...bars.map((bar) => bar.recoverable));
+  const { domain, ticks } = reserveAxis(max);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ul className="flex min-h-0 flex-1 flex-col" aria-label="Produsert mot gjenværende">
+        {bars.map((bar, index) => {
+          const notes = barNotes(bar);
+          const producedShare = bar.recoverable > 0 ? (bar.producedLength / bar.recoverable) * 100 : 0;
+          return (
+            <li
+              key={`${bar.id}-${bar.name}`}
+              className={`grid min-h-0 flex-1 items-center gap-x-2 ${RESERVE_COLUMNS}`}
+              onMouseEnter={() => setHoverId(bar.id)}
+              onMouseMove={(event) => {
+                const target = event.target;
+                const overNote = target instanceof Element && Boolean(target.closest("[data-reserve-note]"));
+                setHoverId(overNote ? null : bar.id);
+              }}
+              onMouseLeave={() => setHoverId((current) => (current === bar.id ? null : current))}
+            >
+              <p className="text-right text-[11px] leading-tight text-ink">
+                {bar.name} {wholePercent.format(bar.share)} produsert
+              </p>
+              <div className="relative h-full">
+                <div className="absolute inset-y-0 right-6 left-0">
+                  {ticks.map((tick) => (
+                    <span
+                      key={tick}
+                      className="absolute inset-y-0 border-l border-[#e6eef2]"
+                      style={{ left: `${(tick / domain) * 100}%` }}
+                    />
+                  ))}
+                  <div
+                    className="absolute top-1/2 flex h-3.5 -translate-y-1/2"
+                    style={{ width: `${(bar.recoverable / domain) * 100}%` }}
+                    role="img"
+                    aria-label={`${bar.name}, ${wholePercent.format(bar.share)} produsert. Produsert ${formatVolume(bar.produced)}, gjenværende ${formatVolume(bar.remaining)}, opprinnelig utvinnbart ${formatVolume(bar.recoverable)} mill Sm³ o.e.`}
+                  >
+                    <span
+                      className="h-full"
+                      style={{ width: `${producedShare}%`, backgroundColor: PRODUCED_COLOR }}
+                    />
+                    <span
+                      className="h-full"
+                      style={{ width: `${100 - producedShare}%`, backgroundColor: REMAINING_COLOR }}
+                    />
+                  </div>
+                  {notes.length > 0 && (
+                    <span
+                      className="absolute top-1/2 z-10 flex -translate-y-1/2 gap-0.5"
+                      style={{ left: `calc(${(bar.recoverable / domain) * 100}% + 2px)` }}
+                    >
+                      {notes.map((note) => (
+                        <BarNote key={note.key} label={note.label} text={note.text} />
+                      ))}
+                    </span>
+                  )}
+                  {hoverId === bar.id && (
+                    <div
+                      className={`pointer-events-none absolute left-0 z-20 w-max rounded-xl border border-line bg-white px-3 py-2 text-sm shadow-sm ${
+                        index < 2 ? "top-full mt-1" : "bottom-full mb-1"
+                      }`}
+                    >
+                      <p className="flex items-baseline justify-between gap-3">
+                        <span className="inline-flex items-center gap-1.5 text-ink">
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PRODUCED_COLOR }} />
+                          Produsert
+                        </span>
+                        <span className="tabular-nums text-muted">
+                          {formatVolume(bar.produced)} mill Sm³ o.e.
+                        </span>
+                      </p>
+                      <p className="flex items-baseline justify-between gap-3">
+                        <span className="inline-flex items-center gap-1.5 text-ink">
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: REMAINING_COLOR }} />
+                          Gjenværende
+                        </span>
+                        <span className="tabular-nums text-muted">
+                          {formatVolume(bar.remaining)} mill Sm³ o.e.
+                        </span>
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className={`mt-1 grid gap-x-2 ${RESERVE_COLUMNS}`}>
+        <span />
+        <div className="relative h-5 text-xs text-muted">
+          <div className="absolute inset-y-0 right-6 left-0">
+            {ticks.map((tick, index) => (
+              <span
+                key={tick}
+                className="absolute top-0 tabular-nums"
+                style={{
+                  left: `${(tick / domain) * 100}%`,
+                  transform:
+                    index === 0
+                      ? "translateX(0)"
+                      : index === ticks.length - 1
+                        ? "translateX(-100%)"
+                        : "translateX(-50%)",
+                }}
+              >
+                {formatNumber(tick)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-4 text-xs text-ink">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5" style={{ backgroundColor: PRODUCED_COLOR }} />
+          Produsert
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5" style={{ backgroundColor: REMAINING_COLOR }} />
+          Gjenværende
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function BarNote({ label, text }: { label: string; text: string }) {
+  const tipId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 272 });
+  const closeTimer = useRef<number | null>(null);
+  const open = pinned || hover;
+
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    };
+  }, []);
+
+  function keepOpen() {
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    setHover(true);
+  }
+
+  function scheduleClose() {
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setHover(false), 160);
+  }
+
+  useEffect(() => {
+    if (!pinned) return;
+    function onPointer(event: PointerEvent) {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || tipRef.current?.contains(target)) return;
+      setPinned(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setPinned(false);
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [pinned]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = buttonRef.current;
+    const tip = tipRef.current;
+    if (!button || !tip) return;
+    const rect = button.getBoundingClientRect();
+    const height = tip.offsetHeight;
+    const width = Math.min(272, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - 12 - width));
+    let top = rect.bottom + 6;
+    if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6);
+    setCoords((prev) =>
+      Math.abs(prev.top - top) < 1 && Math.abs(prev.left - left) < 1 && prev.width === width
+        ? prev
+        : { top, left, width },
+    );
+  }, [open, text]);
+
+  return (
+    <span ref={rootRef} data-reserve-note="" className="inline-flex">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-line bg-white text-[10px] leading-none font-semibold text-muted hover:border-fjord hover:text-fjord"
+        aria-expanded={open}
+        aria-describedby={open ? tipId : undefined}
+        aria-label={`Merknad om ${label}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          setPinned((value) => !value);
+        }}
+        onMouseEnter={(event) => {
+          event.stopPropagation();
+          keepOpen();
+        }}
+        onMouseLeave={scheduleClose}
+        onBlur={() => setHover(false)}
+      >
+        i
+      </button>
+      {open &&
+        createPortal(
+          <span
+            ref={tipRef}
+            id={tipId}
+            role="tooltip"
+            style={{ top: coords.top, left: coords.left, width: coords.width }}
+            className="fixed z-50 rounded-lg bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal text-white shadow-lg"
+            onMouseEnter={keepOpen}
+            onMouseLeave={scheduleClose}
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
+    </span>
   );
 }
 

@@ -10,6 +10,7 @@ import { WellCharts } from "./components/WellCharts";
 import { WellMap } from "./components/WellMap";
 import { operatorName, type OperatorNaming } from "./data/operator-groups";
 import type { AreaId } from "./lib/areas";
+import { shelfProductionOeMill, type ShelfYear } from "./lib/fun-facts";
 import { formatNumber, formatUpdated } from "./lib/format";
 import { summarize, topOperators, wellsPerYear } from "./lib/stats";
 import { groupWells, type Well } from "./lib/wells";
@@ -116,7 +117,18 @@ export default function App() {
     () => (years ? wellsPerYear(filtered, years[0], years[1]) : []),
     [filtered, years],
   );
+  const areaWells = useMemo(
+    () => wells.filter((well) => area === "alle" || well.area === area),
+    [wells, area],
+  );
   const operators = useMemo(() => topOperators(filtered, 10, nameOf), [filtered, nameOf]);
+  const shelf = useMemo<ShelfYear | null>(
+    () =>
+      production
+        ? { oeMill: shelfProductionOeMill(production) }
+        : null,
+    [production],
+  );
   const updatedAt =
     tab === "funn"
       ? discoveries?.fetchedAt ?? data?.fetchedAt
@@ -208,7 +220,7 @@ export default function App() {
                   discoveries={stats.discoveries}
                   rate={stats.rate}
                   operator={stats.top}
-                  operatorHint={naming === "current" ? "dagens selskap" : "navn på boretidspunktet"}
+                  operatorHint={naming === "current" ? "samlet per selskap" : "navn på boretidspunktet"}
                 />
                 <MethodLink anchor="tall-bronner" onOpen={openAbout} />
                 <MapBoundary>
@@ -221,6 +233,7 @@ export default function App() {
                 </MapBoundary>
                 <WellCharts
                   years={yearPoints}
+                  wells={areaWells}
                   operators={operators}
                   naming={naming}
                   onNaming={setNaming}
@@ -243,7 +256,9 @@ export default function App() {
             <p className="mx-auto max-w-7xl px-4 py-8 text-sm text-muted sm:px-6">Henter funn…</p>
           )}
 
-          {discoveries && <DiscoveryPanel file={discoveries} onOpenAbout={openAbout} />}
+          {discoveries && (
+            <DiscoveryPanel file={discoveries} onOpenAbout={openAbout} shelf={shelf} />
+          )}
         </ErrorBoundary>
       )}
 

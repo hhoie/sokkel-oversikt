@@ -4,17 +4,19 @@ import { meaningOf } from "../data/glossary";
 
 interface TermInfoProps {
   /** Oppslagsord i ordlisten, slik det står i tabellen. */
-  term: string;
+  term?: string;
+  /** Forklaring skrevet på stedet, uten oppslag i ordlisten. */
+  text?: string;
   /** Ordet slik det leses opp, for eksempel «funnrate». */
   label: string;
 }
 
 /**
- * Liten (i) som viser forklaringen fra ordlisten.
+ * Liten (i). Teksten kommer fra ordlisten, eller fra `text` når den er skrevet inn direkte.
  * Hover på mus, trykk på berøringsskjerm.
  */
-export function TermInfo({ term, label }: TermInfoProps) {
-  const meaning = meaningOf(term);
+export function TermInfo({ term, text, label }: TermInfoProps) {
+  const meaning = text ?? (term ? meaningOf(term) : null);
   const tipId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);

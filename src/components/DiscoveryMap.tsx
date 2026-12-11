@@ -16,7 +16,9 @@ import { useMapSupport } from "../lib/map-support";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { hcColor, measureOf, measureUnit, statusLabel, type SizeMeasure } from "../lib/discoveries";
 import { formatVolume } from "../lib/format";
+import type { ShelfYear } from "../lib/fun-facts";
 import type { SizeUnit } from "../types";
+import { VolumeFacts } from "./VolumeFacts";
 
 setWorkerUrl(maplibreWorkerUrl);
 
@@ -40,6 +42,7 @@ interface DiscoveryMapProps {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   area: AreaId;
+  shelf: ShelfYear | null;
 }
 
 function tipNode(title: string, sub: string): HTMLElement {
@@ -97,7 +100,7 @@ function toCollection(rows: SizeUnit[], measure: SizeMeasure): FeatureCollection
   };
 }
 
-export function DiscoveryMap({ rows, measure, selectedId, onSelect, area }: DiscoveryMapProps) {
+export function DiscoveryMap({ rows, measure, selectedId, onSelect, area, shelf }: DiscoveryMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -341,7 +344,9 @@ export function DiscoveryMap({ rows, measure, selectedId, onSelect, area }: Disc
           </p>
         </div>
       </div>
-      {selected && <DiscoveryCard row={selected} onClose={() => onSelect(null)} />}
+      {selected && (
+        <DiscoveryCard row={selected} shelf={shelf} onClose={() => onSelect(null)} />
+      )}
     </section>
   );
 }
@@ -352,11 +357,19 @@ const HC_LEGEND = [
   { id: "olje-gass", label: "Olje/gass", color: hcColor("olje-gass") },
 ] as const;
 
-function DiscoveryCard({ row, onClose }: { row: SizeUnit; onClose: () => void }) {
+function DiscoveryCard({
+  row,
+  shelf,
+  onClose,
+}: {
+  row: SizeUnit;
+  shelf: ShelfYear | null;
+  onClose: () => void;
+}) {
   const severalMains = row.mainNames.length > 1;
   const severalMembers = row.members.length > 1;
   return (
-    <article className="absolute right-3 bottom-8 left-3 flex max-h-[min(28rem,calc(100%-4.5rem))] flex-col rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:w-96">
+    <article className="absolute right-3 bottom-8 left-3 flex max-h-[min(28rem,calc(100%-4.5rem))] flex-col overflow-y-auto rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:w-96">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium tracking-wide text-muted uppercase">
@@ -411,6 +424,9 @@ function DiscoveryCard({ row, onClose }: { row: SizeUnit; onClose: () => void })
         <CardRow label="Kondensat" value={`${formatVolume(row.condensate)} mill Sm³`} />
         <CardRow label="Oljeekvivalenter" value={`${formatVolume(row.oe)} mill Sm³ o.e.`} />
       </dl>
+      <div className="shrink-0">
+        <VolumeFacts name={row.name} millSm3Oe={row.oe} shelf={shelf} />
+      </div>
       <a
         className="mt-3 text-sm font-medium text-fjord underline-offset-2 hover:underline"
         href={row.url}

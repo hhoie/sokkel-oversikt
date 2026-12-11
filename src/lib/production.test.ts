@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import type { ProductionFile } from "../types.ts";
 import {
   buildProduction,
   displayFieldName,
   fieldColors,
+  lifetimeRows,
   normalizeArea,
   productionKpis,
+  productionShares,
   earlyProductionYear,
   reserveBars,
   stackedYears,
@@ -160,6 +165,80 @@ test("de ti største får egne serier og resten blir Andre felt", () => {
   assert.equal(stack.points[0]?.values.other, 1 + 2);
   assert.equal(stack.series[0]?.color, colors.get(1));
   assert.notEqual(stack.series[0]?.color, stack.series[1]?.color);
+  assert.deepEqual(
+    stack.others.map((field) => [field.name, field.value]),
+    [
+      ["Felt 11", 2],
+      ["Felt 12", 1],
+    ],
+  );
+  assert.deepEqual(
+    stack.points[0]?.others.map((field) => field.name),
+    ["Felt 11", "Felt 12"],
+  );
+});
+
+test("Andre felt sorteres for perioden og på nytt for hvert år", () => {
+  const leaders = Array.from({ length: 10 }, (_, index) =>
+    [2023, 2024].map((yearNumber) => year(index + 1, `STOR ${index + 1}`, yearNumber, 100)),
+  ).flat();
+  const small = [
+    year(11, "LITEN A", 2023, 9),
+    year(11, "LITEN A", 2024, 1),
+    year(12, "LITEN B", 2023, 1),
+    year(12, "LITEN B", 2024, 8),
+    year(13, "LITEN C", 2023, 4),
+    year(13, "LITEN C", 2024, 4),
+    year(14, "LITEN D", 2023, 3),
+    year(14, "LITEN D", 2024, 3),
+    year(15, "LITEN E", 2023, 2),
+    year(15, "LITEN E", 2024, 2),
+    year(16, "LITEN F", 2023, 6),
+  ];
+  const profiles = [...leaders, ...small];
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles,
+    fields: Array.from({ length: 16 }, (_, index) => ({
+      id: index + 1,
+      name: profiles.find((row) => row.fieldId === index + 1)?.name ?? "",
+      status: "Producing",
+      area: "North sea",
+      operator: "",
+    })),
+    statuses: [],
+    reserves: [],
+  });
+  const stack = stackedYears(
+    built.fields,
+    built.lastCompleteYear,
+    { area: "alle", product: "oe", from: 2023, to: 2024 },
+    fieldColors(built.fields),
+  );
+  assert.deepEqual(
+    stack.others.map((field) => [field.name, field.value]),
+    [
+      ["Liten A", 10],
+      ["Liten B", 9],
+      ["Liten C", 8],
+      ["Liten D", 6],
+      ["Liten F", 6],
+      ["Liten E", 4],
+    ],
+  );
+  assert.equal(
+    stack.series.some((series) => series.name.startsWith("Liten")),
+    false,
+  );
+  assert.deepEqual(
+    stack.points.find((point) => point.year === 2023)?.others.map((field) => field.name),
+    ["Liten A", "Liten F", "Liten C", "Liten D", "Liten E", "Liten B"],
+  );
+  assert.deepEqual(
+    stack.points.find((point) => point.year === 2024)?.others.map((field) => field.name),
+    ["Liten B", "Liten C", "Liten D", "Liten E", "Liten A"],
+  );
+  assert.equal(stack.points.find((point) => point.year === 2024)?.values.other, 18);
 });
 
 test("prosent produsert er produsert til siste hele år delt på opprinnelig utvinnbart", () => {
@@ -230,6 +309,174 @@ test("stolpene utelater hittil i år, så produsert og gjenværende har samme da
   assert.equal(bar?.remaining, 20.75);
   assert.ok(Math.abs((bar?.produced ?? 0) + (bar?.remaining ?? 0) - 708) < 0.1);
   assert.equal(earlyProductionYear(built.fields[0]), null);
+});
+
+test("Sleipner Øst, Vest og Gungne blir én stolpe, og topp 15 følger samlet utvinnbart", () => {
+  const others = Array.from({ length: 16 }, (_, index) => ({
+    id: 10 + index,
+    name: `FELT ${String(index).padStart(2, "0")}`,
+    recoverable: 50,
+    produced: 10,
+    remaining: 40,
+  }));
+  const sleipner = [
+    { id: 1, name: "SLEIPNER ØST", recoverable: 120, produced: 250, remaining: 0 },
+    { id: 2, name: "SLEIPNER VEST", recoverable: 210, produced: 90, remaining: 9 },
+    { id: 3, name: "GUNGNE", recoverable: 30, produced: 11, remaining: 1 },
+  ];
+  const rows = [...sleipner, ...others];
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles: rows.map((row) => year(row.id, row.name, 2025, row.produced)),
+    fields: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      status: "Producing",
+      area: "North sea",
+      operator: "",
+    })),
+    statuses: rows.map((row) => ({
+      fieldId: row.id,
+      status: "Producing",
+      from: "2000-01-01",
+      to: null,
+    })),
+    reserves: rows.map((row) => ({
+      fieldId: row.id,
+      recoverableOe: row.recoverable,
+      remainingOe: row.remaining,
+      asOf: "2025-12-31",
+    })),
+  });
+
+  const bars = reserveBars(built.fields, "alle");
+  assert.equal(bars.length, 15);
+  assert.equal(bars[0]?.name, "Sleipner-området (Øst, Vest og Gungne)");
+  assert.equal(bars[0]?.combined, true);
+  assert.equal(bars[0]?.recoverable, 360);
+  assert.equal(bars[0]?.produced, 351);
+  assert.equal(bars[0]?.remaining, 10);
+  assert.equal(bars[0]?.deviation, false);
+  assert.equal(bars[0]?.producedLength, 351);
+  assert.equal(bars[0]?.remainingLength, 9);
+  assert.equal(
+    bars.some((bar) => bar.name === "Sleipner Øst" || bar.name === "Sleipner Vest" || bar.name === "Gungne"),
+    false,
+  );
+  assert.equal(bars.filter((bar) => bar.name.startsWith("Felt")).length, 14);
+  assert.equal(bars.some((bar) => bar.name === "Felt 15"), false);
+
+  const stack = stackedYears(
+    built.fields,
+    built.lastCompleteYear,
+    { area: "alle", product: "oe", from: 2025, to: 2025 },
+    fieldColors(built.fields),
+  );
+  assert.deepEqual(
+    stack.series.slice(0, 3).map((series) => series.name),
+    ["Sleipner Øst", "Sleipner Vest", "Gungne"],
+  );
+  const lives = lifetimeRows(built.fields, "alle", 1990, 2026, "2026-12-11");
+  assert.equal(lives.some((row) => row.name === "Sleipner Øst"), true);
+  assert.equal(lives.some((row) => row.name === "Sleipner Vest"), true);
+  assert.equal(lives.some((row) => row.name === "Gungne"), true);
+  assert.equal(lives.some((row) => row.name.includes("Sleipner-området")), false);
+  assert.equal(
+    productionShares(built.fields, "alle", "oe").some((row) => row.name === "Sleipner Øst"),
+    true,
+  );
+});
+
+test("stolpen er opprinnelig utvinnbart, og avvik over 5 % flagges", () => {
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles: [
+      year(1, "NÆR", 2025, 70),
+      year(2, "OVER", 2025, 70),
+      year(3, "LANG", 2025, 130),
+    ],
+    fields: [
+      { id: 1, name: "NÆR", status: "Producing", area: "North sea", operator: "" },
+      { id: 2, name: "OVER", status: "Producing", area: "North sea", operator: "" },
+      { id: 3, name: "LANG", status: "Producing", area: "North sea", operator: "" },
+    ],
+    statuses: [],
+    reserves: [
+      { fieldId: 1, recoverableOe: 100, remainingOe: 25, asOf: "2025-12-31" },
+      { fieldId: 2, recoverableOe: 100, remainingOe: 24, asOf: "2025-12-31" },
+      { fieldId: 3, recoverableOe: 100, remainingOe: 0, asOf: "2025-12-31" },
+    ],
+  });
+  const bars = reserveBars(built.fields, "alle");
+  const near = bars.find((bar) => bar.name === "Nær");
+  const over = bars.find((bar) => bar.name === "Over");
+  const long = bars.find((bar) => bar.name === "Lang");
+  assert.equal(near?.deviation, false);
+  assert.equal(near?.producedLength, 70);
+  assert.equal(near?.remainingLength, 30);
+  assert.equal(over?.deviation, true);
+  assert.equal(over?.producedLength, 70);
+  assert.equal(over?.remainingLength, 30);
+  assert.equal(long?.deviation, true);
+  assert.equal(long?.producedLength, 100);
+  assert.equal(long?.remainingLength, 0);
+  for (const bar of bars) {
+    assert.equal(bar.producedLength + bar.remainingLength, bar.recoverable);
+    assert.equal(bar.combined, false);
+  }
+});
+
+test("Sleipner-felt vises hver for seg når ikke alle tre er med", () => {
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles: [year(1, "SLEIPNER ØST", 2025, 250), year(2, "SLEIPNER VEST", 2025, 90)],
+    fields: [
+      { id: 1, name: "SLEIPNER ØST", status: "Producing", area: "North sea", operator: "" },
+      { id: 2, name: "SLEIPNER VEST", status: "Producing", area: "North sea", operator: "" },
+    ],
+    statuses: [],
+    reserves: [
+      { fieldId: 1, recoverableOe: 120, remainingOe: 0, asOf: "2025-12-31" },
+      { fieldId: 2, recoverableOe: 210, remainingOe: 9, asOf: "2025-12-31" },
+    ],
+  });
+  const bars = reserveBars(built.fields, "alle");
+  assert.deepEqual(
+    bars.map((bar) => bar.name),
+    ["Sleipner Vest", "Sleipner Øst"],
+  );
+  assert.equal(bars.every((bar) => bar.combined === false && bar.deviation === true), true);
+});
+
+test("faktiske Sleipner-felt summerer innenfor 1 % og ligger i topp 15", () => {
+  const file = JSON.parse(
+    readFileSync(fileURLToPath(new URL("../../public/data/production.json", import.meta.url)), "utf8"),
+  ) as ProductionFile;
+  const bars = reserveBars(file.fields, "alle");
+  assert.equal(bars.length, 15);
+  for (let index = 1; index < bars.length; index += 1) {
+    assert.ok((bars[index - 1]?.recoverable ?? 0) >= (bars[index]?.recoverable ?? 0));
+    assert.ok(
+      Math.abs((bars[index]?.producedLength ?? 0) + (bars[index]?.remainingLength ?? 0) - (bars[index]?.recoverable ?? 0)) <
+        1e-6,
+    );
+  }
+  assert.equal(
+    bars.some((bar) => bar.name === "Sleipner Øst" || bar.name === "Sleipner Vest" || bar.name === "Gungne"),
+    false,
+  );
+  const group = bars.find((bar) => bar.combined);
+  assert.equal(group?.name, "Sleipner-området (Øst, Vest og Gungne)");
+  const gap =
+    Math.abs((group?.produced ?? 0) + (group?.remaining ?? 0) - (group?.recoverable ?? 0)) /
+    (group?.recoverable ?? 1);
+  assert.ok(gap > 0 && gap < 0.01);
+  assert.equal(group?.deviation, false);
+  const shares = productionShares(file.fields, "alle", "oe");
+  assert.equal(shares.some((row) => row.name === "Sleipner Øst"), true);
+  assert.equal(shares.some((row) => row.name === "Sleipner Vest"), true);
+  assert.equal(shares.some((row) => row.name === "Gungne"), true);
+  assert.equal(shares.some((row) => row.name.includes("Sleipner-området")), false);
 });
 
 test("tidlig produksjon når volumet starter før statusdatoen", () => {

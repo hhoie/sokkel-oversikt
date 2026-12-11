@@ -390,10 +390,19 @@ export interface StackSeries {
   color: string;
 }
 
+/** Ett felt i Andre felt, enten for ett år eller summert for perioden. */
+export interface StackFieldAmount {
+  id: number;
+  name: string;
+  value: number;
+}
+
 export interface StackPoint {
   year: number;
   total: number;
   values: Record<string, number>;
+  /** Felt som ligger i Andre felt dette året, størst først. */
+  others: StackFieldAmount[];
 }
 
 export function stackedYears(
@@ -401,10 +410,10 @@ export function stackedYears(
   lastCompleteYear: number,
   selection: { area: AreaId; product: Product; from: number; to: number },
   colors: Map<number, string>,
-): { series: StackSeries[]; points: StackPoint[] } {
+): { series: StackSeries[]; points: StackPoint[]; others: StackFieldAmount[] } {
   const from = selection.from;
   const to = Math.min(selection.to, lastCompleteYear);
-  if (from > to) return { series: [], points: [] };
+  if (from > to) return { series: [], points: [], others: [] };
 
   const chosen = fields.filter((field) => inArea(field.area, selection.area));
   const totals = chosen
@@ -430,10 +439,16 @@ export function stackedYears(
   if (rest.size > 0) {
     series.push({ key: "other", name: "Andre felt", color: OTHER_FIELDS_COLOR });
   }
+  const others: StackFieldAmount[] = totals.slice(10).map((row) => ({
+    id: row.field.id,
+    name: row.field.name,
+    value: row.total,
+  }));
 
   const points: StackPoint[] = [];
   for (let year = from; year <= to; year += 1) {
     const values: Record<string, number> = {};
+    const yearOthers: StackFieldAmount[] = [];
     for (const item of series) values[item.key] = 0;
     for (const row of totals) {
       const volume = row.field.years.find((item) => item.year === year);
@@ -441,12 +456,16 @@ export function stackedYears(
       if (amount === 0) continue;
       const key = rest.has(row.field.id) ? "other" : `f${row.field.id}`;
       values[key] = (values[key] ?? 0) + amount;
+      if (key === "other") {
+        yearOthers.push({ id: row.field.id, name: row.field.name, value: amount });
+      }
     }
+    yearOthers.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "nb"));
     const total = Object.values(values).reduce((sum, value) => sum + value, 0);
-    points.push({ year, total, values });
+    points.push({ year, total, values, others: yearOthers });
   }
 
-  return { series, points };
+  return { series, points, others };
 }
 
 /** De ti største beholder fargen sin. Et nytt felt i topp 10 får en ledig farge. */
@@ -482,25 +501,92 @@ export interface ReserveBar {
   recoverable: number;
   /** Produsert til siste hele år delt på opprinnelig utvinnbart. */
   share: number;
+  /** Mørk del. Produsert, avgrenset til stolpelengden. */
+  producedLength: number;
+  /** Lys del. Resten av stolpen, som alltid er opprinnelig utvinnbart. */
+  remainingLength: number;
+  /** Sleipner Øst, Sleipner Vest og Gungne vist som én stolpe. */
+  combined: boolean;
+  /** Produsert + gjenværende avviker mer enn 5 % fra opprinnelig utvinnbart. */
+  deviation: boolean;
 }
 
+/**
+ * Gass fra Sleipner Vest og Gungne prosesseres på Sleipner A.
+ * Salgbar produksjon er ført på Sleipner Øst, så de tre bare stemmer samlet.
+ */
+const SLEIPNER_RESERVE_FIELDS = new Set(["Sleipner Øst", "Sleipner Vest", "Gungne"]);
+const RESERVE_DEVIATION = 0.05;
+
 export function reserveBars(fields: FieldProduction[], area: AreaId): ReserveBar[] {
-  return fields
-    .filter((field) => inArea(field.area, area) && field.recoverableOe != null && field.recoverableOe > 0)
-    .map((field) => {
-      const recoverable = field.recoverableOe ?? 0;
-      const produced = field.years.reduce((sum, year) => sum + year.oe, 0);
-      return {
-        id: field.id,
-        name: field.name,
-        produced,
-        remaining: Math.max(field.remainingOe ?? 0, 0),
-        recoverable,
-        share: produced / recoverable,
-      };
-    })
+  const chosen = fields.filter((field) => inArea(field.area, area));
+  const members = chosen.filter((field) => SLEIPNER_RESERVE_FIELDS.has(field.name));
+  const grouped = sleipnerReserveBar(members);
+  const hidden = grouped ? new Set(members.map((field) => field.id)) : new Set<number>();
+  const bars = chosen
+    .filter(
+      (field) => !hidden.has(field.id) && field.recoverableOe != null && field.recoverableOe > 0,
+    )
+    .map((field) =>
+      toReserveBar(
+        field.id,
+        field.name,
+        producedOe(field),
+        Math.max(field.remainingOe ?? 0, 0),
+        field.recoverableOe ?? 0,
+        false,
+      ),
+    );
+  if (grouped) bars.push(grouped);
+  return bars
     .sort((a, b) => b.recoverable - a.recoverable || a.name.localeCompare(b.name, "nb"))
     .slice(0, 15);
+}
+
+function producedOe(field: FieldProduction): number {
+  return field.years.reduce((sum, year) => sum + year.oe, 0);
+}
+
+function sleipnerReserveBar(members: FieldProduction[]): ReserveBar | null {
+  const names = new Set(members.map((field) => field.name));
+  const complete = [...SLEIPNER_RESERVE_FIELDS].every((name) => names.has(name));
+  if (!complete) return null;
+  const recoverable = members.reduce((sum, field) => sum + (field.recoverableOe ?? 0), 0);
+  if (recoverable <= 0) return null;
+  const produced = members.reduce((sum, field) => sum + producedOe(field), 0);
+  const remaining = members.reduce((sum, field) => sum + Math.max(field.remainingOe ?? 0, 0), 0);
+  return toReserveBar(
+    Math.min(...members.map((field) => field.id)),
+    "Sleipner-området (Øst, Vest og Gungne)",
+    produced,
+    remaining,
+    recoverable,
+    true,
+  );
+}
+
+function toReserveBar(
+  id: number,
+  name: string,
+  produced: number,
+  remaining: number,
+  recoverable: number,
+  combined: boolean,
+): ReserveBar {
+  const producedLength = Math.min(Math.max(produced, 0), recoverable);
+  const gap = recoverable > 0 ? Math.abs(produced + remaining - recoverable) / recoverable : 0;
+  return {
+    id,
+    name,
+    produced,
+    remaining,
+    recoverable,
+    share: recoverable > 0 ? produced / recoverable : 0,
+    producedLength,
+    remainingLength: recoverable - producedLength,
+    combined,
+    deviation: gap > RESERVE_DEVIATION,
+  };
 }
 
 /** Første år med volum, når det året er slutt før statusdatoen for produksjonsstart. */

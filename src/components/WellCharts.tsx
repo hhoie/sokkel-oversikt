@@ -3,23 +3,33 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
   type YAxisTickContentProps,
 } from "recharts";
+import { companyHistory } from "../data/company-history";
 import type { OperatorNaming } from "../data/operator-groups";
 import { formatNumber } from "../lib/format";
 import { RESULT_GROUPS } from "../lib/results";
 import type { OperatorCount, YearPoint } from "../lib/stats";
+import { startedTracksByYear, type Well } from "../lib/wells";
 
 interface WellChartsProps {
   years: YearPoint[];
+  /** Brønner i valgt havområde. Årsfilteret gjelder ikke her, fordi Sodir teller etter banens boreår. */
+  wells: Well[];
   operators: OperatorCount[];
   naming: OperatorNaming;
   onNaming: (naming: OperatorNaming) => void;
+}
+
+interface YearRow extends YearPoint {
+  sodir: number;
 }
 
 const tooltipStyle = {
@@ -29,6 +39,20 @@ const tooltipStyle = {
 };
 
 const TICK_FONT = '11px "Segoe UI", "Helvetica Neue", sans-serif';
+const NOTE_FONT = '10px "Segoe UI", "Helvetica Neue", sans-serif';
+const NAME_LH = 15;
+const NOTE_LH = 15;
+const NOTE_GAP = 3;
+const NOTE_WRAP = 188;
+const BAR = "#0c3d4e";
+const BAR_GONE = "#9bb8c4";
+
+interface OperatorRow {
+  name: string;
+  count: number;
+  note: string | null;
+  gone: boolean;
+}
 
 /** Hele navnet, på én linje når det er kort og ellers delt ved et mellomrom. */
 function operatorLines(name: string): string[] {
@@ -52,24 +76,70 @@ function operatorLines(name: string): string[] {
   return [words.slice(0, splitAt).join(" "), words.slice(splitAt).join(" ")];
 }
 
+function wrapText(text: string, maxWidth: number, font: string): string[] {
+  const words = text.split(" ");
+  const context =
+    typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  if (context) context.font = font;
+
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    const fits = context ? context.measureText(next).width <= maxWidth : next.length <= 34;
+    if (fits || !current) current = next;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+function noteLines(name: string): string[] {
+  const note = companyHistory(name)?.note;
+  return note ? wrapText(note, NOTE_WRAP, NOTE_FONT) : [];
+}
+
+function labelSpan(name: string): number {
+  const names = operatorLines(name);
+  const notes = noteLines(name).length;
+  return Math.max(names.length - 1, 0) * NAME_LH + (notes > 0 ? NOTE_GAP : 0) + notes * NOTE_LH + 12;
+}
+
 function axisWidthFor(names: string[]): number {
   const tickRoom = 16;
-  if (typeof document === "undefined") return 168;
-  const context = document.createElement("canvas").getContext("2d");
-  if (!context) return 168;
-  context.font = TICK_FONT;
+  if (typeof document === "undefined") return 200;
+  const nameContext = document.createElement("canvas").getContext("2d");
+  const noteContext = document.createElement("canvas").getContext("2d");
+  if (!nameContext || !noteContext) return 200;
+  nameContext.font = TICK_FONT;
+  noteContext.font = NOTE_FONT;
   const widest = names.reduce((max, name) => {
-    const width = Math.max(...operatorLines(name).map((line) => context.measureText(line).width));
-    return Math.max(max, width);
+    const nameWidth = Math.max(
+      ...operatorLines(name).map((line) => nameContext.measureText(line).width),
+    );
+    const noteWidth = noteLines(name).reduce(
+      (widestNote, line) => Math.max(widestNote, noteContext.measureText(line).width),
+      0,
+    );
+    return Math.max(max, nameWidth, noteWidth);
   }, 0);
   return Math.ceil(widest + tickRoom);
 }
 
 function OperatorTick({ x = 0, y = 0, payload, className }: YAxisTickContentProps) {
-  const lines = operatorLines(String(payload?.value ?? ""));
+  const name = String(payload?.value ?? "");
+  const lines = operatorLines(name);
+  const notes = noteLines(name);
   const anchorX = Number(x);
-  const lineHeight = 13;
-  const firstBaseline = Number(y) - ((lines.length - 1) * lineHeight) / 2 + 4;
+  const span =
+    Math.max(lines.length - 1, 0) * NAME_LH +
+    (notes.length > 0 ? NOTE_GAP : 0) +
+    notes.length * NOTE_LH;
+  const firstBaseline = Number(y) - span / 2 + 4;
+  const explanation = companyHistory(name)?.note;
 
   return (
     <text
@@ -81,12 +151,68 @@ function OperatorTick({ x = 0, y = 0, payload, className }: YAxisTickContentProp
       fontFamily='"Segoe UI", "Helvetica Neue", sans-serif'
       className={className}
     >
+      {explanation && <title>{`${name}: ${explanation}`}</title>}
       {lines.map((line, index) => (
-        <tspan key={index} x={anchorX} dy={index === 0 ? 0 : lineHeight}>
+        <tspan key={index} x={anchorX} dy={index === 0 ? 0 : NAME_LH}>
+          {line}
+        </tspan>
+      ))}
+      {notes.map((line, index) => (
+        <tspan
+          key={`note-${index}`}
+          x={anchorX}
+          dy={index === 0 ? NOTE_LH + NOTE_GAP : NOTE_LH}
+          fontSize={10}
+          style={{ fill: "#5c6b7a" }}
+        >
           {line}
         </tspan>
       ))}
     </text>
+  );
+}
+
+function YearTooltip({ active, payload, label }: TooltipContentProps) {
+  if (!active || payload.length === 0) return null;
+  const row = payload[0]?.payload as Partial<YearRow> | undefined;
+  if (!row || typeof row.sodir !== "number") return null;
+
+  return (
+    <div
+      style={{
+        ...tooltipStyle,
+        margin: 0,
+        padding: 10,
+        background: "#fff",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <p className="m-0">År {label}</p>
+      <ul className="m-0 list-none p-0">
+        {payload.map((entry) => (
+          <li key={String(entry.dataKey)} className="py-1" style={{ color: entry.color ?? entry.fill }}>
+            {String(entry.name)} : {formatNumber(Number(entry.value ?? 0))}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 border-t border-line pt-1">
+        Sodirs telling: {formatNumber(row.sodir)} påbegynte brønnbaner
+      </p>
+    </div>
+  );
+}
+
+function OperatorTooltip({ active, payload }: TooltipContentProps) {
+  if (!active || payload.length === 0) return null;
+  const row = payload[0]?.payload as Partial<OperatorRow> | undefined;
+  if (!row || typeof row.name !== "string" || typeof row.count !== "number") return null;
+
+  return (
+    <div style={{ ...tooltipStyle, background: "#fff", padding: "8px 10px" }}>
+      <p className="font-medium text-ink">{row.name}</p>
+      {row.note && <p className="mt-1 max-w-xs text-muted">{row.note}</p>}
+      <p className="mt-1">{formatNumber(row.count)} letebrønner</p>
+    </div>
   );
 }
 
@@ -116,11 +242,32 @@ function NamingOption({
   );
 }
 
-export function WellCharts({ years, operators, naming, onNaming }: WellChartsProps) {
-  const operatorAxisWidth = useMemo(
-    () => axisWidthFor(operators.map((operator) => operator.name)),
+export function WellCharts({ years, wells, operators, naming, onNaming }: WellChartsProps) {
+  const yearRows = useMemo(() => {
+    const sodir = startedTracksByYear(wells);
+    return years.map((point) => ({ ...point, sodir: sodir.get(point.year) ?? 0 }));
+  }, [years, wells]);
+  const rows = useMemo<OperatorRow[]>(
+    () =>
+      operators.map((operator) => {
+        const history = companyHistory(operator.name);
+        return {
+          name: operator.name,
+          count: operator.count,
+          note: history?.note ?? null,
+          gone: history?.gone ?? false,
+        };
+      }),
     [operators],
   );
+  const operatorAxisWidth = useMemo(
+    () => axisWidthFor(rows.map((operator) => operator.name)),
+    [rows],
+  );
+  const operatorChartHeight = useMemo(() => {
+    const tallest = rows.reduce((max, row) => Math.max(max, labelSpan(row.name)), 28);
+    return Math.max(384, rows.length * (tallest + 18));
+  }, [rows]);
 
   return (
     <section className="grid gap-3 lg:grid-cols-2 lg:items-start">
@@ -129,15 +276,11 @@ export function WellCharts({ years, operators, naming, onNaming }: WellChartsPro
         <p className="mb-3 text-sm text-muted">Stablet etter resultat</p>
         <div className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={years} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
+            <BarChart data={yearRows} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="#e6eef2" />
               <XAxis dataKey="year" tick={{ fontSize: 12, fill: "#5c6b7a" }} minTickGap={28} />
               <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#5c6b7a" }} width={36} />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                formatter={(value, name) => [formatNumber(Number(value ?? 0)), String(name)]}
-                labelFormatter={(label) => `År ${label}`}
-              />
+              <Tooltip content={YearTooltip} />
               <Legend wrapperStyle={{ fontSize: 12 }} />
               {RESULT_GROUPS.map((group) => (
                 <Bar
@@ -151,6 +294,10 @@ export function WellCharts({ years, operators, naming, onNaming }: WellChartsPro
             </BarChart>
           </ResponsiveContainer>
         </div>
+        <p className="mt-3 text-sm leading-snug text-muted">
+          Teller brønner. Sodirs statistikk teller påbegynte brønnbaner med sidesteg, og viser
+          derfor høyere tall enkelte år.
+        </p>
       </article>
 
       <article className="@container rounded-2xl border border-line bg-white p-4">
@@ -170,15 +317,15 @@ export function WellCharts({ years, operators, naming, onNaming }: WellChartsPro
             Navn på boretidspunktet
           </NamingOption>
           <NamingOption pressed={naming === "current"} onSelect={() => onNaming("current")}>
-            Dagens selskap
+            Samlet per selskap
           </NamingOption>
         </div>
-        <div className="h-96">
+        <div style={{ height: operatorChartHeight }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={operators}
+              data={rows}
               layout="vertical"
-              margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
+              margin={{ top: 12, right: 12, left: 4, bottom: 12 }}
             >
               <CartesianGrid horizontal={false} stroke="#e6eef2" />
               <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "#5c6b7a" }} />
@@ -190,11 +337,12 @@ export function WellCharts({ years, operators, naming, onNaming }: WellChartsPro
                 tick={OperatorTick}
                 tickMargin={4}
               />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                formatter={(value) => [formatNumber(Number(value ?? 0)), "Letebrønner"]}
-              />
-              <Bar dataKey="count" name="Letebrønner" fill="#0c3d4e" radius={[0, 4, 4, 0]} />
+              <Tooltip content={OperatorTooltip} />
+              <Bar dataKey="count" name="Letebrønner" radius={[0, 4, 4, 0]} maxBarSize={18}>
+                {rows.map((row) => (
+                  <Cell key={row.name} fill={row.gone ? BAR_GONE : BAR} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

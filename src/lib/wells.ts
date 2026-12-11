@@ -84,3 +84,18 @@ export function groupWells(wellbores: Wellbore[]): Well[] {
   }
   return wells;
 }
+
+/**
+ * Påbegynte brønnbaner per år, slik Sodir teller:
+ * hovedbane og sidesteg med borestart det året. Gjenåpninger er ikke med.
+ */
+export function startedTracksByYear(wells: Well[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const well of wells) {
+    for (const track of well.tracks) {
+      if (track.track !== "initial" && track.track !== "sidetrack") continue;
+      counts.set(track.year, (counts.get(track.year) ?? 0) + 1);
+    }
+  }
+  return counts;
+}

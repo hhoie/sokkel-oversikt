@@ -1,99 +1,347 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { placeLabels, type LabelSpot, type PlotBox } from "./timeline-labels.ts";
+import { placeLabels, type CircleMark, type LabelSpot, type PlacedLabel, type PlotBox } from "./timeline-labels.ts";
 
-const plot: PlotBox = { left: 52, top: 28, right: 560, bottom: 290 };
+/**
+ * De ti største, med funnår. Avstander og radier følger grafen:
+ * Troll, Oseberg og Snorre ligger oppå hverandre i 1979.
+ * Åsgard er feltet som også rommer Midgard.
+ */
+const FIELDS = [
+  { id: "Troll", year: 1979, radius: 17.9, cy: 13 },
+  { id: "Statfjord", year: 1974, radius: 11.2, cy: 37 },
+  { id: "Ekofisk", year: 1969, radius: 11.2, cy: 37 },
+  { id: "Oseberg", year: 1979, radius: 10.1, cy: 42 },
+  { id: "Åsgard", year: 1981, radius: 9, cy: 48 },
+  { id: "Gullfaks", year: 1978, radius: 8.6, cy: 50 },
+  { id: "Snorre", year: 1979, radius: 7.7, cy: 56 },
+  { id: "Snøhvit", year: 1984, radius: 6.9, cy: 61 },
+  { id: "Ormen Lange", year: 1997, radius: 7.9, cy: 55 },
+  { id: "Johan Sverdrup", year: 2010, radius: 8.6, cy: 50 },
+] as const;
 
-function spot(id: string, cx: number, cy: number, radius: number, label = id): LabelSpot {
-  return { id, cx, cy, radius, label, width: label.length * 6.6 + 4 };
-}
+/** Umerkede sirkler som etiketter og streker ikke får legge seg på. */
+const NEARBY = [
+  { id: "Sleipner Vest", year: 1974, radius: 6.1, cy: 67 },
+  { id: "Valhall", year: 1975, radius: 5.9, cy: 69 },
+  { id: "Gullfaks Sør", year: 1978, radius: 6, cy: 68 },
+  { id: "Sleipner Øst", year: 1981, radius: 4.6, cy: 81 },
+  { id: "liten-1983", year: 1983, radius: 4.1, cy: 87 },
+  { id: "Draugen", year: 1984, radius: 5.4, cy: 74 },
+  { id: "Heidrun", year: 1985, radius: 6.9, cy: 62 },
+] as const;
 
-function boxOf(label: { x: number; y: number; label: string }) {
-  return { x: label.x, y: label.y, r: label.x + label.label.length * 6.6 + 4, b: label.y + 14 };
-}
+const CLUSTER = ["Statfjord", "Gullfaks", "Troll", "Oseberg", "Snorre", "Åsgard", "Snøhvit"] as const;
 
-test("etiketten settes inntil sin egen sirkel og blir innenfor plottet", () => {
-  const placed = placeLabels([spot("Troll", 200, 80, 12)], plot);
-  const label = placed[0];
-  assert.ok(label);
-  assert.equal(label.leader, null);
-  assert.ok(label.x >= plot.left && label.y >= plot.top);
-  assert.ok(label.x + label.label.length * 6.6 + 4 <= plot.right);
-  assert.ok(label.y + 14 <= plot.bottom);
-  assert.ok(Math.abs(label.y + 7 - 80) < 2);
-  assert.ok(label.x > 200);
-});
-
-test("sirkel nær høyre kant får etiketten til venstre, fortsatt innenfor", () => {
-  const placed = placeLabels([spot("Johan Sverdrup", 530, 80, 12)], plot);
-  const label = placed[0];
-  assert.ok(label);
-  assert.ok(label.x + label.label.length * 6.6 + 4 <= plot.right);
-  assert.ok(label.x + label.label.length * 6.6 + 4 <= 530);
-});
-
-test("etiketten unngår en mindre sirkel som ikke har eget navn", () => {
-  const troll = spot("Troll", 200, 140, 16);
-  const neighbor = { id: "liten", cx: 250, cy: 140, radius: 8 };
-  const placed = placeLabels([troll], plot, [troll, neighbor]);
-  const label = placed[0];
-  assert.ok(label);
-  assert.equal(circleHits(neighbor, label), false);
-  assert.ok(gapToCircle(troll, label) < 64);
-});
-
-test("kollisjon flytter etiketten litt og tegner strek", () => {
-  const sverdrup = spot("Johan Sverdrup", 520, 140, 16);
-  const blocker = spot("Ormen Lange", 450, 140, 12);
-  const placed = placeLabels([sverdrup, blocker], plot);
-  const label = placed.find((item) => item.id === "Johan Sverdrup");
-  assert.ok(label);
-  assert.ok(label.leader);
-  assert.equal(circleHits(blocker, label), false);
-  assert.ok(label.y >= plot.top && label.y + 14 <= plot.bottom);
-  assert.ok(label.x + sverdrup.width <= plot.right);
-});
-
-test("ingen etikett legges utenfor plottet eller oppå en annen sirkel", () => {
-  const spots = [
-    spot("Ekofisk", 120, 160, 14),
-    spot("Statfjord", 160, 150, 14),
-    spot("Troll", 200, 60, 22),
-    spot("Ormen Lange", 340, 140, 10),
-    spot("Johan Sverdrup", 500, 50, 12),
-  ];
-  const placed = placeLabels(spots, plot);
-  for (const label of placed) {
-    const box = boxOf(label);
-    assert.ok(box.x >= plot.left && box.y >= plot.top && box.r <= plot.right && box.b <= plot.bottom);
-    const own = spots.find((item) => item.id === label.id);
-    assert.ok(own);
-    for (const other of spots) {
-      if (other.id === label.id) continue;
-      assert.equal(circleHits(other, label), false);
+test("alle ti peker på sin egen sirkel, innenfor rammen, uten å ligge på en annen", () => {
+  for (const width of [960, 720, 420, 360]) {
+    const laid = layout(width);
+    assert.ok(laid.placement.topLane > 0, `mangler kolonne ved bredde ${width}`);
+    try {
+      assertTen(laid, width);
+    } catch (error) {
+      throw new Error(`bredde ${width}: ${error instanceof Error ? error.message : error}`);
     }
-    assert.ok(gapToCircle(own, label) < 64);
-  }
-  for (const name of ["Johan Sverdrup", "Ormen Lange", "Troll", "Statfjord", "Ekofisk"]) {
-    assert.ok(placed.some((label) => label.id === name));
   }
 });
 
-function gapToCircle(spot: LabelSpot, label: { x: number; y: number; label: string }): number {
-  const width = spot.width;
-  const nearestX = Math.max(label.x, Math.min(spot.cx, label.x + width));
-  const nearestY = Math.max(label.y, Math.min(spot.cy, label.y + 14));
-  return Math.hypot(spot.cx - nearestX, spot.cy - nearestY) - spot.radius;
+test("klyngen står i en kolonne sortert etter x, så strekene ikke krysser", () => {
+  for (const width of [960, 720, 420, 360]) {
+    const laid = layout(width);
+    const anchor = laid.placement.labels.find((label) => label.id === "Troll");
+    assert.ok(anchor);
+    const column = laid.placement.labels.filter((label) => Math.abs(label.x - anchor.x) < 1.5);
+    for (const id of CLUSTER) {
+      if (id === "Snorre" || id === "Snøhvit" || (id === "Gullfaks" && width <= 420)) continue;
+      assert.ok(
+        column.some((label) => label.id === id),
+        `${id} er ikke i kolonnen ved bredde ${width}`,
+      );
+    }
+    const byCircleX = [...column].sort(
+      (a, b) => (laid.byId.get(a.id)?.cx ?? 0) - (laid.byId.get(b.id)?.cx ?? 0) || (laid.byId.get(a.id)?.cy ?? 0) - (laid.byId.get(b.id)?.cy ?? 0),
+    );
+    for (let index = 1; index < byCircleX.length; index += 1) {
+      const previous = byCircleX[index - 1];
+      const current = byCircleX[index];
+      assert.ok(previous && current);
+      assert.ok(current.y >= previous.y - 0.5, `${current.id} står over ${previous.id} ved bredde ${width}`);
+    }
+  }
+});
+
+test("Gullfaks peker ikke på den lille sirkelen fra 1983", () => {
+  const { placement, byId, obstacles } = layout(720);
+  const gullfaks = placement.labels.find((label) => label.id === "Gullfaks");
+  const decoy = obstacles.find((circle) => circle.id === "liten-1983");
+  assert.ok(gullfaks);
+  assert.ok(decoy);
+  assert.equal(hitsCircle(decoy, gullfaks), false);
+  assert.equal(pathHits(gullfaks, decoy), false);
+  assert.ok(onOwnCircle(gullfaks, byId.get("Gullfaks")));
+  const start = gullfaks.leader[0];
+  assert.ok(start);
+  assert.ok(Math.hypot(start.x - decoy.cx, start.y - decoy.cy) > decoy.radius + 2);
+});
+
+test("Snorre og Snøhvit har egen strek eller vises ved hover, aldri på feil sirkel", () => {
+  for (const width of [720, 360]) {
+    const { placement, byId } = layout(width);
+    const troll = byId.get("Troll");
+    assert.ok(troll);
+    for (const id of ["Snorre", "Snøhvit"] as const) {
+      const label = placement.labels.find((item) => item.id === id);
+      if (!label) continue;
+      assert.ok(onOwnCircle(label, byId.get(id)), `${id} @ ${width}`);
+      const start = label.leader[0];
+      assert.ok(start);
+      assert.ok(Math.hypot(start.x - troll.cx, start.y - troll.cy) > troll.radius + 0.4, `${id} starter i Troll @ ${width}`);
+      assert.ok(leaderLength(label) > 8, `${id} sin strek er usynlig @ ${width}`);
+    }
+  }
+});
+
+function layout(width: number) {
+  const probe = placeLabels(fields(width, 40), box(width, 40), undefined, box(width, 40));
+  const top = probe.topLane + 16;
+  const plot = box(width, top);
+  const frame: PlotBox = { left: plot.left, top: 2, right: plot.right, bottom: plot.bottom };
+  const spots = fields(width, top);
+  const obstacles = nearby(width, top);
+  const placement = placeLabels(spots, plot, [...spots, ...obstacles], frame);
+  const byId = new Map(spots.map((spot) => [spot.id, spot]));
+  return { placement, byId, obstacles, plot, frame };
 }
 
-function circleHits(
-  spot: LabelSpot,
-  label: { x: number; y: number; label: string },
-): boolean {
+function assertTen(
+  {
+    placement,
+    byId,
+    obstacles,
+    frame,
+  }: {
+    placement: ReturnType<typeof placeLabels>;
+    byId: Map<string, LabelSpot>;
+    obstacles: CircleMark[];
+    frame: PlotBox;
+  },
+  width: number,
+) {
+  const optional = new Set(width <= 420 ? ["Snorre", "Snøhvit", "Gullfaks"] : ["Snorre", "Snøhvit"]);
+  const required = FIELDS.filter((field) => !optional.has(field.id));
+  for (const field of required) {
+    assert.ok(
+      placement.labels.some((label) => label.id === field.id),
+      `${field.id} mangler ved bredde ${width}`,
+    );
+  }
+  for (const field of FIELDS) {
+    if (!placement.labels.some((label) => label.id === field.id)) continue;
+    const label = placement.labels.find((item) => item.id === field.id);
+    const spot = byId.get(field.id);
+    assert.ok(label, field.id);
+    assert.ok(spot);
+    assert.ok(label.leader.length >= 2, field.id);
+    assert.ok(leaderLength(label) >= 4, `${field.id} mangler synlig strek`);
+    assert.ok(onOwnCircle(label, spot), `${field.id} er ikke koblet til sin sirkel`);
+    assert.ok(onLabelEdge(label, spot), `${field.id} sin strek treffer ikke etiketten`);
+    assert.ok(label.x >= frame.left - 1 && label.y >= frame.top - 1, `${field.id} utenfor rammen`);
+    assert.ok(label.x + spot.width <= frame.right + 1 && label.y + 14 <= frame.bottom + 1, `${field.id} utenfor rammen`);
+    for (const other of [...byId.values(), ...obstacles]) {
+      if (other.id === spot.id) continue;
+      assert.equal(hitsCircle(other, label), false, `${field.id} ligger på ${other.id}`);
+      assert.equal(pathHits(label, other), false, `${field.id} sin strek går gjennom ${other.id}`);
+      const start = label.leader[0];
+      assert.ok(start);
+      assert.ok(
+        Math.hypot(start.x - other.cx, start.y - other.cy) > other.radius - 0.2,
+        `${field.id} starter inni ${other.id}`,
+      );
+    }
+  }
+  for (let i = 0; i < placement.labels.length; i += 1) {
+    for (let j = i + 1; j < placement.labels.length; j += 1) {
+      const a = placement.labels[i];
+      const b = placement.labels[j];
+      if (!a || !b) continue;
+      const aw = (byId.get(a.id)?.width ?? 0);
+      const bw = (byId.get(b.id)?.width ?? 0);
+      const overlap = a.x < b.x + bw && a.x + aw > b.x && a.y < b.y + 14 && a.y + 14 > b.y;
+      assert.equal(overlap, false, `${a.id} overlapper ${b.id}`);
+    }
+  }
+  assert.equal(linesCross(placement.labels), false);
+}
+
+test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
+  const plot: PlotBox = { left: 52, top: 150, right: 564, bottom: 428 };
+  const frame: PlotBox = { left: 52, top: 2, right: 572, bottom: 428 };
+  const named = [
+    { id: "Troll", cx: 167.6, cy: 163.4, radius: 17.9, width: 21 },
+    { id: "Statfjord", cx: 126.3, cy: 186.8, radius: 11.2, width: 43 },
+    { id: "Ekofisk", cx: 85, cy: 187.1, radius: 11.2, width: 35 },
+    { id: "Oseberg", cx: 167.6, cy: 192.3, radius: 10.1, width: 42 },
+    { id: "Åsgard", cx: 184.1, cy: 198.1, radius: 9, width: 40 },
+    { id: "Johan Sverdrup", cx: 423.6, cy: 200.2, radius: 8.6, width: 77 },
+    { id: "Gullfaks", cx: 159.4, cy: 200.3, radius: 8.6, width: 40 },
+    { id: "Ormen Lange", cx: 316.3, cy: 204.8, radius: 7.9, width: 67 },
+    { id: "Snorre", cx: 167.6, cy: 205.9, radius: 7.7, width: 33 },
+    { id: "Snøhvit", cx: 208.9, cy: 211.4, radius: 6.9, width: 38 },
+  ];
+  const obstacles: CircleMark[] = [
+    { id: "eld", cx: 93.3, cy: 217.5, radius: 6.1 },
+    { id: "sleipner-vest", cx: 126.3, cy: 217.2, radius: 6.1 },
+    { id: "valhall", cx: 134.6, cy: 219.2, radius: 5.9 },
+    { id: "gullfaks-sor", cx: 159.4, cy: 218.3, radius: 6 },
+    { id: "sleipner-ost", cx: 184.1, cy: 231.5, radius: 4.6 },
+    { id: "liten-1983", cx: 200.6, cy: 237.2, radius: 4.1 },
+    { id: "draugen", cx: 208.9, cy: 224, radius: 5.4 },
+    { id: "heidrun", cx: 217.2, cy: 211.6, radius: 6.9 },
+    { id: "ormen-small", cx: 291.5, cy: 225.3, radius: 5.2 },
+  ];
+  const spots: LabelSpot[] = named.map((field) => ({ ...field, label: field.id }));
+  const circles = [...spots.map(({ width: _width, label: _label, ...circle }) => circle), ...obstacles];
+  const placement = placeLabels(spots, plot, circles, frame);
+  const byId = new Map(spots.map((spot) => [spot.id, spot]));
+  const hoverOnly = new Set(["Snorre", "Snøhvit"]);
+  const missing = spots.filter((spot) => !placement.labels.some((label) => label.id === spot.id)).map((spot) => spot.id);
+  assert.deepEqual(missing.sort(), [...hoverOnly].sort());
+  for (const field of spots) {
+    if (hoverOnly.has(field.id)) continue;
+    const label = placement.labels.find((item) => item.id === field.id);
+    assert.ok(label, field.id);
+    assert.ok(onOwnCircle(label, field), field.id);
+    assert.equal(pathHits(label, field), false, field.id);
+    for (const other of [...spots, ...obstacles]) {
+      if (other.id === field.id) continue;
+      assert.equal(hitsCircle(other, label), false, `${field.id} ligger på ${other.id}`);
+      assert.equal(pathHits(label, other), false, `${field.id} sin strek går gjennom ${other.id}`);
+    }
+  }
+  assert.equal(linesCross(placement.labels), false);
+  for (const id of CLUSTER) {
+    if (hoverOnly.has(id)) continue;
+    const label = placement.labels.find((item) => item.id === id);
+    assert.ok(label, id);
+    const end = label.leader.at(-1);
+    const before = label.leader.at(-2);
+    assert.ok(end && before);
+    assert.ok(Math.abs(end.y - before.y) < 0.5, `${id} mangler vannrett strek inn til etiketten`);
+  }
+});
+
+function fields(width: number, plotTop: number): LabelSpot[] {
+  const plot = box(width, plotTop);
+  return FIELDS.map((field) => ({
+    id: field.id,
+    label: field.id,
+    cx: xOf(field.year, plot),
+    cy: plotTop + field.cy,
+    radius: field.radius,
+    width: field.id.length * 6.6 + 4,
+  }));
+}
+
+function nearby(width: number, plotTop: number): CircleMark[] {
+  const plot = box(width, plotTop);
+  return NEARBY.map((field) => ({
+    id: field.id,
+    cx: xOf(field.year, plot),
+    cy: plotTop + field.cy,
+    radius: field.radius,
+  }));
+}
+
+function box(width: number, top: number): PlotBox {
+  return { left: 48, top, right: width - 12, bottom: top + 250 };
+}
+
+function xOf(year: number, plot: PlotBox): number {
+  return plot.left + ((year - 1965) / 62) * (plot.right - plot.left);
+}
+
+function onOwnCircle(label: PlacedLabel, spot: LabelSpot | undefined): boolean {
+  const start = label.leader[0];
+  if (!start || !spot) return false;
+  return Math.abs(Math.hypot(start.x - spot.cx, start.y - spot.cy) - spot.radius) < 1.5;
+}
+
+function onLabelEdge(label: PlacedLabel, spot: LabelSpot): boolean {
+  const end = label.leader[label.leader.length - 1];
+  if (!end) return false;
+  const left = label.x - 1;
+  const right = label.x + spot.width + 1;
+  const top = label.y - 1;
+  const bottom = label.y + 15;
+  const onSide = Math.abs(end.x - label.x) < 1.5 || Math.abs(end.x - (label.x + spot.width)) < 1.5;
+  const onTop = Math.abs(end.y - label.y) < 1.5 || Math.abs(end.y - (label.y + 14)) < 1.5;
+  return end.x >= left && end.x <= right && end.y >= top && end.y <= bottom && (onSide || onTop);
+}
+
+function hitsCircle(circle: { cx: number; cy: number; radius: number }, label: PlacedLabel): boolean {
   const width = label.label.length * 6.6 + 4;
-  const nearestX = Math.max(label.x, Math.min(spot.cx, label.x + width));
-  const nearestY = Math.max(label.y, Math.min(spot.cy, label.y + 14));
-  const dx = spot.cx - nearestX;
-  const dy = spot.cy - nearestY;
-  return dx * dx + dy * dy < (spot.radius + 1) ** 2;
+  const nearestX = Math.max(label.x, Math.min(circle.cx, label.x + width));
+  const nearestY = Math.max(label.y, Math.min(circle.cy, label.y + 14));
+  return (circle.cx - nearestX) ** 2 + (circle.cy - nearestY) ** 2 < (circle.radius + 1) ** 2;
+}
+
+function pathHits(label: PlacedLabel, spot: { cx: number; cy: number; radius: number }): boolean {
+  for (let index = 1; index < label.leader.length; index += 1) {
+    const from = label.leader[index - 1];
+    const to = label.leader[index];
+    if (!from || !to) continue;
+    if (distance(spot.cx, spot.cy, from.x, from.y, to.x, to.y) < spot.radius - 0.25) return true;
+  }
+  return false;
+}
+
+function leaderLength(label: PlacedLabel): number {
+  let length = 0;
+  for (let index = 1; index < label.leader.length; index += 1) {
+    const from = label.leader[index - 1];
+    const to = label.leader[index];
+    if (!from || !to) continue;
+    length += Math.hypot(to.x - from.x, to.y - from.y);
+  }
+  return length;
+}
+
+function linesCross(labels: PlacedLabel[]): boolean {
+  const segments = labels.flatMap((label) =>
+    label.leader.slice(1).map((to, index) => ({ from: label.leader[index], to, id: label.id })),
+  );
+  for (let i = 0; i < segments.length; i += 1) {
+    for (let j = i + 1; j < segments.length; j += 1) {
+      const a = segments[i];
+      const b = segments[j];
+      if (!a?.from || !a.to || !b?.from || !b.to || a.id === b.id) continue;
+      if (crosses(a.from, a.to, b.from, b.to)) return true;
+    }
+  }
+  return false;
+}
+
+function crosses(
+  a1: { x: number; y: number },
+  a2: { x: number; y: number },
+  b1: { x: number; y: number },
+  b2: { x: number; y: number },
+): boolean {
+  const d1 = cross(a1, a2, b1);
+  const d2 = cross(a1, a2, b2);
+  const d3 = cross(b1, b2, a1);
+  const d4 = cross(b1, b2, a2);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+function cross(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function distance(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / length));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }

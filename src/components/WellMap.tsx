@@ -14,6 +14,7 @@ import type { FeatureCollection, Point } from "geojson";
 
 // Vite pakker biblioteket om, og da peker standard worker-adresse feil.
 setWorkerUrl(maplibreWorkerUrl);
+import { operatorAside } from "../data/company-history";
 import { operatorGroupNote } from "../data/operator-groups";
 import { areaLabel, type AreaId } from "../lib/areas";
 import {
@@ -136,7 +137,9 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
   const counts = useMemo(() => countByResult(wells), [wells]);
   const selected = wells.find((well) => well.name === selectedId) ?? null;
   const heading = selected ? discoveryHeading(selected.discoveryName, selected.discovery) : null;
-  const groupNote = selected ? operatorGroupNote(selected.operator) : null;
+  const operatorNote = selected
+    ? operatorAside(selected.operator, operatorGroupNote(selected.operator))
+    : null;
   const wellLabel = selected
     ? mapLabel(selected.name, selected.discoveryName, selected.discovery)
     : "";
@@ -359,7 +362,9 @@ export function WellMap({ wells, selectedId, onSelect, area }: WellMapProps) {
               <dt className="text-muted">Operatør</dt>
               <dd className="text-right font-medium break-words">
                 {selected.operator}
-                {groupNote && <span className="font-normal text-muted"> ({groupNote})</span>}
+                {operatorNote && (
+                  <span className="font-normal text-muted"> ({operatorNote})</span>
+                )}
               </dd>
             </div>
             <div className="flex justify-between gap-3">

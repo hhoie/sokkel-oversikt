@@ -13,6 +13,7 @@ import { hcColor, measureOf, measureUnit, type SizeMeasure } from "../lib/discov
 import { formatVolume } from "../lib/format";
 import {
   placeLabels,
+  type CircleMark,
   type LabelSpot,
   type PlacedLabel,
   type PlotBox,
@@ -66,16 +67,47 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
     ];
   });
   const spots = useRef(new Map<string, Omit<LabelSpot, "width">>());
+  const circles = useRef(new Map<string, CircleMark>());
   const chartRef = useRef<HTMLDivElement>(null);
+  const hoverTimer = useRef<number | null>(null);
+  const placeQueued = useRef(false);
   const [placed, setPlaced] = useState<PlacedLabel[]>([]);
+  const [topLane, setTopLane] = useState(0);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [hoverSpot, setHoverSpot] = useState<Omit<LabelSpot, "width"> | null>(null);
+  const pointAt = useCallback((id: string | null) => {
+    if (hoverTimer.current != null) window.clearTimeout(hoverTimer.current);
+    if (id) {
+      setHoverId(id);
+      setHoverSpot(spots.current.get(id) ?? null);
+    } else {
+      hoverTimer.current = window.setTimeout(() => {
+        setHoverId(null);
+        setHoverSpot(null);
+      }, 60);
+    }
+  }, []);
   const placeNow = useCallback(() => {
-    const box = chartRef.current;
-    if (!box) return;
-    const next = placeLabels(
-      [...spots.current.values()].map((spot) => ({ ...spot, width: labelWidth(spot.label) })),
-      plotBox(box),
-    );
-    setPlaced((current) => (sameLabels(current, next) ? current : next));
+    if (placeQueued.current) return;
+    placeQueued.current = true;
+    queueMicrotask(() => {
+      placeQueued.current = false;
+      const box = chartRef.current;
+      if (!box) return;
+      const plot = plotBox(box);
+      const frame: PlotBox = { left: plot.left, top: 2, right: box.clientWidth - 4, bottom: plot.bottom };
+      const next = placeLabels(
+        [...spots.current.values()].map((spot) => ({ ...spot, width: labelWidth(spot.label) })),
+        plot,
+        [...circles.current.values()],
+        frame,
+      );
+      setTopLane((current) => (current === next.topLane ? current : next.topLane));
+      setPlaced((current) => {
+        if (next.topLane > 0 && plot.top < next.topLane + 4) return current;
+        return sameLabels(current, next.labels) ? current : next.labels;
+      });
+    });
   }, []);
 
   const unit = measureUnit(measure);
@@ -83,11 +115,16 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
   const min = Math.min(...measures);
   const max = Math.max(...measures);
   const yDomain: [number, number] = [Math.max(min / 2, 0.05), max * 1.7];
+  const parked = hoverSpot && !placed.some((label) => label.id === hoverSpot.id) ? hoverSpot : null;
 
   useLayoutEffect(() => {
-    const keep = new Set(points.filter((point) => point.showLabel).map((point) => point.id));
+    const keep = new Set(points.map((point) => point.id));
+    const labeled = new Set(points.filter((point) => point.showLabel).map((point) => point.id));
+    for (const id of circles.current.keys()) {
+      if (!keep.has(id)) circles.current.delete(id);
+    }
     for (const id of spots.current.keys()) {
-      if (!keep.has(id)) spots.current.delete(id);
+      if (!labeled.has(id)) spots.current.delete(id);
     }
     placeNow();
     const box = chartRef.current;
@@ -100,13 +137,15 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
   return (
     <article className="rounded-2xl border border-line bg-white p-4">
       <h2 className="text-base font-semibold text-ink">Funnår og størrelse</h2>
-      <p className="mb-3 text-sm text-muted">Logaritmisk skala. Etikett på de 10 største.</p>
-      <div ref={chartRef} className="relative h-80">
+      <p className="mb-2 text-sm text-muted">
+        Logaritmisk skala. De største funnene har navn. Hold musen over en sirkel for å se resten.
+      </p>
+      <div ref={chartRef} className="relative" style={{ height: 360 + topLane }}>
         {points.length === 0 ? (
           <p className="text-sm text-muted">Ingen størrelser i utvalget.</p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 28, right: 8, left: 0, bottom: 0 }}>
+            <ScatterChart margin={{ top: topLane + 4, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid stroke="#e6eef2" />
               <XAxis
                 dataKey="year"
@@ -141,41 +180,102 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
               />
               <Scatter
                 data={points}
-                shape={(props) => <Bubble {...props} spots={spots.current} onPlace={placeNow} />}
+                shape={(props) => (
+                  <Bubble
+                    {...props}
+                    spots={spots.current}
+                    circles={circles.current}
+                    hoverId={hoverId}
+                    onHover={pointAt}
+                    onPlace={placeNow}
+                  />
+                )}
               />
             </ScatterChart>
           </ResponsiveContainer>
         )}
         <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-          {placed.map(
-            (label) =>
-              label.leader && (
-                <line
-                  key={label.id}
-                  x1={label.leader.x1}
-                  y1={label.leader.y1}
-                  x2={label.leader.x2}
-                  y2={label.leader.y2}
-                  stroke="#5c6b7a"
-                  strokeWidth={1}
+          {parked && (
+            <polyline
+              points={`${parked.cx + parked.radius},${parked.cy} ${parked.cx + parked.radius + 6},${parked.cy}`}
+              fill="none"
+              stroke="#142033"
+              strokeWidth={1.75}
+              strokeLinecap="butt"
+            />
+          )}
+          {placed.map((label) => {
+            const dim = hoverId != null && hoverId !== label.id;
+            const hot = hoverId === label.id;
+            const tip = label.leader[0];
+            return (
+              <g key={label.id} opacity={dim ? 0.15 : 0.95}>
+                <polyline
+                  points={label.leader.map((point) => `${point.x},${point.y}`).join(" ")}
+                  fill="none"
+                  stroke={hot ? "#142033" : "#5c6b7a"}
+                  strokeWidth={hot ? 1.75 : 1}
+                  strokeLinecap="butt"
+                  strokeLinejoin="round"
                 />
-              ),
+                {tip && (
+                  <circle cx={tip.x} cy={tip.y} r={hot ? 3.4 : 2.8} fill="#142033" stroke="#fff" strokeWidth={1.4} />
+                )}
+              </g>
+            );
+          })}
+          {parked && (
+            <circle
+              cx={parked.cx + parked.radius}
+              cy={parked.cy}
+              r={3}
+              fill="#142033"
+              stroke="#fff"
+              strokeWidth={1}
+            />
           )}
         </svg>
         <div className="pointer-events-none absolute inset-0">
-          {placed.map((label) => (
+          {parked && (
             <span
-              key={label.id}
-              className="absolute text-[11px] font-semibold whitespace-nowrap text-ink"
+              className="pointer-events-auto absolute cursor-pointer text-[11px] font-semibold whitespace-nowrap text-ink underline"
               style={{
-                left: label.x,
-                top: label.y,
+                left: parked.cx + parked.radius + 6,
+                top: parked.cy - 7,
+                height: 14,
+                lineHeight: "14px",
                 textShadow: "0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff",
               }}
+              onMouseEnter={() => pointAt(parked.id)}
+              onMouseLeave={() => pointAt(null)}
             >
-              {label.label}
+              {parked.label}
             </span>
-          ))}
+          )}
+          {placed.map((label) => {
+            const dim = hoverId != null && hoverId !== label.id;
+            const hot = hoverId === label.id;
+            return (
+              <span
+                key={label.id}
+                className="pointer-events-auto absolute cursor-pointer text-[11px] font-semibold whitespace-nowrap text-ink"
+                style={{
+                  left: label.x,
+                  top: label.y,
+                  height: 14,
+                  lineHeight: "14px",
+                  opacity: dim ? 0.2 : 1,
+                  textShadow: "0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff",
+                  textDecoration: hot ? "underline" : undefined,
+                }}
+                onMouseEnter={() => pointAt(label.id)}
+                onMouseLeave={() => pointAt(null)}
+                onClick={() => setHoverId((current) => (current === label.id ? null : label.id))}
+              >
+                {label.label}
+              </span>
+            );
+          })}
         </div>
       </div>
     </article>
@@ -187,34 +287,51 @@ function Bubble(props: {
   cy?: number;
   payload?: TimelinePoint;
   spots?: Map<string, Omit<LabelSpot, "width">>;
+  circles?: Map<string, CircleMark>;
+  hoverId?: string | null;
+  onHover?: (id: string | null) => void;
   onPlace?: () => void;
 }) {
-  const { cx, cy, payload, spots, onPlace } = props;
+  const { cx, cy, payload, spots, circles, hoverId, onHover, onPlace } = props;
   useLayoutEffect(() => {
-    if (!spots || !payload?.showLabel || cx == null || cy == null) return;
+    if (!payload || cx == null || cy == null) return;
     if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
-    spots.set(payload.id, {
-      id: payload.id,
-      cx,
-      cy,
-      radius: Math.sqrt(payload.measure) * CHART_SCALE,
-      label: payload.label,
-    });
+    const radius = Math.sqrt(payload.measure) * CHART_SCALE;
+    circles?.set(payload.id, { id: payload.id, cx, cy, radius });
+    if (payload.showLabel) {
+      spots?.set(payload.id, { id: payload.id, cx, cy, radius, label: payload.label });
+    } else {
+      spots?.delete(payload.id);
+    }
     onPlace?.();
-  }, [cx, cy, onPlace, payload, spots]);
+  }, [circles, cx, cy, onPlace, payload, spots]);
   if (cx == null || cy == null || !payload || payload.measure <= 0) return null;
   if (!Number.isFinite(cx) || !Number.isFinite(cy)) return null;
   const radius = Math.sqrt(payload.measure) * CHART_SCALE;
+  const hot = payload.showLabel && hoverId === payload.id;
+  const dim = hoverId != null && !hot;
   return (
     <circle
       cx={cx}
       cy={cy}
       r={radius}
       fill={hcColor(payload.hc)}
-      fillOpacity={0.88}
+      fillOpacity={dim ? 0.12 : 0.9}
       stroke="#142033"
-      strokeWidth={1.25}
+      strokeOpacity={dim ? 0.2 : 1}
+      strokeWidth={hot ? 2.5 : 1.25}
       strokeDasharray={payload.kind === "funn" ? "3 2" : undefined}
+      style={payload.showLabel ? { cursor: "pointer" } : undefined}
+      onMouseEnter={payload.showLabel ? () => onHover?.(payload.id) : undefined}
+      onMouseLeave={payload.showLabel ? () => onHover?.(null) : undefined}
+      onClick={
+        payload.showLabel
+          ? (event) => {
+              event.stopPropagation();
+              onHover?.(hoverId === payload.id ? null : payload.id);
+            }
+          : undefined
+      }
     />
   );
 }
@@ -256,8 +373,10 @@ function sameLabels(current: PlacedLabel[], next: PlacedLabel[]): boolean {
       label.x === other.x &&
       label.y === other.y &&
       label.label === other.label &&
-      label.leader?.x1 === other.leader?.x1 &&
-      label.leader?.y1 === other.leader?.y1
+      label.leader.length === other.leader.length &&
+      label.leader.every(
+        (point, pointIndex) => point.x === other.leader[pointIndex]?.x && point.y === other.leader[pointIndex]?.y,
+      )
     );
   });
 }

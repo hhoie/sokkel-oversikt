@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
-import type { Wellbore } from "../types.ts";
-import { colorTrack, groupWells, representativeTrack } from "./wells.ts";
+import { fileURLToPath } from "node:url";
+import type { Wellbore, WellFile } from "../types.ts";
+import { colorTrack, groupWells, representativeTrack, startedTracksByYear } from "./wells.ts";
 
 function bore(partial: Pick<Wellbore, "id" | "name" | "well" | "track" | "year"> & Partial<Wellbore>): Wellbore {
   return {
@@ -110,4 +113,29 @@ test("flere funn samme år: den tidligste i navnerekkefølge gir fargen", () => 
   assert.equal(well.content, "OIL/GAS");
   assert.equal(well.operator, "Aker BP ASA");
   assert.equal(well.tracks.filter((track) => track.discovery).length, 3);
+});
+
+test("påbegynte brønnbaner er hovedbane og sidesteg, uten gjenåpning", () => {
+  const wells = groupWells([
+    bore({ id: 1, name: "1/1-1", well: "1/1-1", track: "initial", year: 2017 }),
+    bore({ id: 2, name: "1/1-1 A", well: "1/1-1", track: "sidetrack", year: 2017 }),
+    bore({ id: 3, name: "1/1-1 R", well: "1/1-1", track: "re-entry", year: 2017 }),
+    bore({ id: 4, name: "1/1-2", well: "1/1-2", track: "initial", year: 2016 }),
+    bore({ id: 5, name: "1/1-2 A", well: "1/1-2", track: "sidetrack", year: 2017 }),
+  ]);
+  const counts = startedTracksByYear(wells);
+  assert.equal(counts.get(2017), 3);
+  assert.equal(counts.get(2016), 1);
+  assert.equal(counts.get(2018), undefined);
+});
+
+test("Sodirs telling treffer faktasjekken", () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+  const file = JSON.parse(readFileSync(join(root, "public/data/wellbores.json"), "utf8")) as WellFile;
+  const counts = startedTracksByYear(groupWells(file.wells));
+  assert.equal(counts.get(1998), 26);
+  assert.equal(counts.get(2000), 24);
+  assert.equal(counts.get(2005), 12);
+  assert.equal(counts.get(2017), 36);
+  assert.equal(counts.get(2020), 31);
 });
