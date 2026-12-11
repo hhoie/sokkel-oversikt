@@ -182,12 +182,36 @@ test("prosent produsert er produsert til siste hele år delt på opprinnelig utv
   assert.equal(kpis.completeYear, 937.5);
   assert.equal(kpis.producing, 2);
   assert.equal(kpis.largest?.name, "Ekofisk");
+  assert.equal(kpis.gasShare, 0);
   const bars = reserveBars(built.fields, "alle");
   assert.equal(bars[0]?.name, "Ekofisk");
   assert.ok(Math.abs((bars.find((bar) => bar.name === "Ekofisk")?.share ?? 0) - 687 / 708) < 1e-9);
   assert.ok(
     Math.abs((bars.find((bar) => bar.name === "Johan Sverdrup")?.share ?? 0) - 250.5 / 422) < 1e-9,
   );
+});
+
+test("andel gass følger ikke olje- eller gassvelgeren", () => {
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles: [
+      year(1, "A", 2025, 100, 40, 60),
+      year(2, "B", 2025, 50, 50, 0),
+    ],
+    fields: [
+      { id: 1, name: "A", status: "Producing", area: "North sea", operator: "" },
+      { id: 2, name: "B", status: "Producing", area: "North sea", operator: "" },
+    ],
+    statuses: [],
+    reserves: [],
+  });
+  const file = { fields: built.fields, lastCompleteYear: built.lastCompleteYear };
+  const asOil = productionKpis(file, "alle", "oil");
+  const asGas = productionKpis(file, "alle", "gas");
+  assert.equal(asOil.completeYear, 90);
+  assert.equal(asGas.completeYear, 60);
+  assert.equal(asOil.gasShare, 60 / 150);
+  assert.equal(asGas.gasShare, asOil.gasShare);
 });
 
 test("stolpene utelater hittil i år, så produsert og gjenværende har samme dato", () => {

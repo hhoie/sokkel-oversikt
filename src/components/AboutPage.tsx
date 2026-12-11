@@ -9,11 +9,21 @@ interface AboutPageProps {
   wells: Well[] | null;
   reservesAsOf: string | null;
   production: ProductionNote | null;
+  discoveryCount: number | null;
+  sizeCount: number | null;
   updatedAt: string | null;
   jump: { id: string; n: number } | null;
 }
 
-export function AboutPage({ wells, reservesAsOf, production, updatedAt, jump }: AboutPageProps) {
+export function AboutPage({
+  wells,
+  reservesAsOf,
+  production,
+  discoveryCount,
+  sizeCount,
+  updatedAt,
+  jump,
+}: AboutPageProps) {
   const [query, setQuery] = useState("");
   const sections = useMemo(() => filterGlossary(GLOSSARY, query), [query]);
   const hits = sections.reduce((sum, section) => sum + section.entries.length, 0);
@@ -33,9 +43,10 @@ export function AboutPage({ wells, reservesAsOf, production, updatedAt, jump }: 
         <h2 className="text-xl font-semibold text-ink">Om appen</h2>
         <div className="mt-2 space-y-2 text-sm leading-relaxed text-muted">
           <p>
-            Appen viser letebrønner og funn på norsk sokkel: hvor det er boret, hva brønnene fant,
-            og hvor store funnene er. Den er laget for folk som vil ha oversikt uten å kjenne
-            bransjen. Tallene er åpne data fra Sokkeldirektoratet (NLOD) og oppdateres hver natt.
+            Appen viser letebrønner, funn og produksjon på norsk sokkel siden 1966: hvor det er
+            boret, hva brønnene fant, hvor store funnene er, og hva som er hentet opp. Den er laget
+            for folk som vil ha oversikt uten å kjenne bransjen. Tallene er åpne data fra
+            Sokkeldirektoratet (NLOD) og oppdateres hver natt.
           </p>
           {updatedAt && (
             <p>
@@ -49,7 +60,13 @@ export function AboutPage({ wells, reservesAsOf, production, updatedAt, jump }: 
       <section>
         <h2 className="text-xl font-semibold text-ink">Slik er tallene regnet</h2>
         <div className="mt-3">
-          <MethodNotes wells={wells} reservesAsOf={reservesAsOf} production={production} />
+          <MethodNotes
+            wells={wells}
+            reservesAsOf={reservesAsOf}
+            production={production}
+            discoveryCount={discoveryCount}
+            sizeCount={sizeCount}
+          />
         </div>
       </section>
 

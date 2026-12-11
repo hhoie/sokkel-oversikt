@@ -38,10 +38,14 @@ export function MethodNotes({
   wells,
   reservesAsOf,
   production,
+  discoveryCount,
+  sizeCount,
 }: {
   wells: Well[] | null;
   reservesAsOf: string | null;
   production: ProductionNote | null;
+  discoveryCount: number | null;
+  sizeCount: number | null;
 }) {
   return (
     <div className="space-y-6">
@@ -56,6 +60,17 @@ export function MethodNotes({
       <section id="tall-funn" className="scroll-mt-6">
         <h3 className="text-base font-semibold text-ink">Funn</h3>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
+          {wells && discoveryCount != null && sizeCount != null && (
+            <li>
+              Funnbrønner, antall funn og kjent størrelse teller ulike ting. Funnbrønner er
+              letebrønner som påviste et nytt funn:{" "}
+              {formatNumber(wells.filter((well) => well.discovery).length)}. Flere funn i samme
+              brønn teller som én brønn. Antall funn er alle funn registrert hos Sodir, også funn
+              påvist av utvinningsbrønner: {formatNumber(discoveryCount)}. Med kjent størrelse er{" "}
+              {formatNumber(sizeCount)}: hvert felt én gang, pluss funn som ikke er bygget ut og har
+              eget anslag.
+            </li>
+          )}
           <li>
             Størrelse er opprinnelig utvinnbare ressurser, inkludert det som er produsert. Tallene
             er Sokkeldirektoratets anslag
@@ -126,9 +141,9 @@ function WellNotes({ wells }: { wells: Well[] }) {
         er letebrønnbaner med borestart fra 1966. Brønnbaner som aldri ble boret, er holdt utenfor.
       </li>
       <li>
-        Et funn er en brønn der minst én brønnbane har Funnbrønnbane = YES. Det betyr at
+        En funnbrønn er en letebrønn der minst én brønnbane har Funnbrønnbane = YES. Det betyr at
         brønnbanen påviste et nytt funn. En avgrensningsbrønnbane kan inneholde olje uten å telle
-        som nytt funn. Funnrate er funn delt på brønner. For alle letebrønner fra 1966 er den{" "}
+        som nytt funn. Funnrate er funnbrønner delt på brønner. For alle letebrønner fra 1966 er den{" "}
         {formatPercent(wellRate)} per brønn, mot {formatPercent(trackRate)} per brønnbane. Raten
         er høyere per brønn fordi sidesteg og gjenåpninger sjelden er nye funn, og de lå i
         nevneren da hver brønnbane ble telt.

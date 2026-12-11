@@ -1,19 +1,23 @@
-# Leteboring på norsk sokkel
+# Sokkeloversikt
 
-En liten, statisk oversikt for den som trenger svaret raskt: hvor det er boret letebrønner, hvem som boret, og hvor ofte brønnen påviste et nytt funn. Målgruppen er en saksbehandler eller leder, ikke en utvikler.
+En liten, statisk oversikt over letebrønner, funn og produksjon på norsk sokkel siden 1966. Målgruppen er en saksbehandler eller leder, ikke en utvikler.
 
 Dataene er åpne og lisensiert med [NLOD](https://data.norge.no/nlod/no/2.0). Appen har ingen backend.
 
 ## Hva appen løser
 
-FactPages har de samme tallene, men som lange tabeller. Denne siden samler dem til ett blikk:
+FactPages har de samme tallene, men som lange tabeller. Appen har tre faner. Årsslider og havområde styrer visningene på hver av dem.
+
+**Brønner** viser hvor det er boret, hvem som boret, og hvor ofte brønnen påviste et nytt funn:
 
 - nøkkeltall for utvalget
 - kart farget etter resultat
 - letebrønner per år, stablet etter resultat
 - topp 10 operatører
 
-Fanen **Funn** viser hvor store funnene er: kart med én sirkel per felt eller ubygd funn, tidslinje og topp 20. Årsslider og havområde styrer visningene på hver fane. På Funn-fanen velger man i tillegg olje, gass eller totalt o.e.
+**Funn** viser hvor store funnene er: kart med én sirkel per felt eller ubygd funn, tidslinje og topp 20. Her velger man i tillegg olje, gass eller totalt o.e.
+
+**Produksjon** viser hva som er hentet opp: samlet volum, produksjon per år for de største feltene, produsert mot gjenværende, olje og gass over tid, levetid og andel av produksjonen. Her velger man olje, gass eller totalt o.e.
 
 Appen teller **brønner**, ikke brønnbaner. `wlbWell` er brønnen. En brønn kan ha flere brønnbaner: hovedbane (`initial`, også når navnet slutter på S), sidesteg (`sidetrack`) og gjenåpning (`re-entry`).
 

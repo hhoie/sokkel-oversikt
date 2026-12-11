@@ -11,6 +11,12 @@ import {
 import { knownName } from "../lib/discovery-name";
 import { hcColor, measureOf, measureUnit, type SizeMeasure } from "../lib/discoveries";
 import { formatVolume } from "../lib/format";
+import {
+  placeLabels,
+  type LabelSpot,
+  type PlacedLabel,
+  type PlotBox,
+} from "../lib/timeline-labels";
 import type { SizeUnit } from "../types";
 
 const tooltipStyle = {
@@ -32,13 +38,6 @@ interface TimelinePoint {
   showLabel: boolean;
 }
 
-interface LabelSpot {
-  id: string;
-  cx: number;
-  cy: number;
-  radius: number;
-  label: string;
-}
 
 interface DiscoveryTimelineProps {
   rows: SizeUnit[];
@@ -66,13 +65,16 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
       },
     ];
   });
-  const spots = useRef(new Map<string, LabelSpot>());
+  const spots = useRef(new Map<string, Omit<LabelSpot, "width">>());
   const chartRef = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<PlacedLabel[]>([]);
   const placeNow = useCallback(() => {
     const box = chartRef.current;
     if (!box) return;
-    const next = placeLabels([...spots.current.values()], box.clientWidth, box.clientHeight);
+    const next = placeLabels(
+      [...spots.current.values()].map((spot) => ({ ...spot, width: labelWidth(spot.label) })),
+      plotBox(box),
+    );
     setPlaced((current) => (sameLabels(current, next) ? current : next));
   }, []);
 
@@ -88,6 +90,11 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
       if (!keep.has(id)) spots.current.delete(id);
     }
     placeNow();
+    const box = chartRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => placeNow());
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [points, placeNow]);
 
   return (
@@ -139,6 +146,22 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
             </ScatterChart>
           </ResponsiveContainer>
         )}
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+          {placed.map(
+            (label) =>
+              label.leader && (
+                <line
+                  key={label.id}
+                  x1={label.leader.x1}
+                  y1={label.leader.y1}
+                  x2={label.leader.x2}
+                  y2={label.leader.y2}
+                  stroke="#5c6b7a"
+                  strokeWidth={1}
+                />
+              ),
+          )}
+        </svg>
         <div className="pointer-events-none absolute inset-0">
           {placed.map((label) => (
             <span
@@ -163,7 +186,7 @@ function Bubble(props: {
   cx?: number;
   cy?: number;
   payload?: TimelinePoint;
-  spots?: Map<string, LabelSpot>;
+  spots?: Map<string, Omit<LabelSpot, "width">>;
   onPlace?: () => void;
 }) {
   const { cx, cy, payload, spots, onPlace } = props;
@@ -196,51 +219,45 @@ function Bubble(props: {
   );
 }
 
-interface PlacedLabel {
-  id: string;
-  x: number;
-  y: number;
-  label: string;
+function plotBox(container: HTMLElement): PlotBox {
+  const grid = container.querySelector(".recharts-cartesian-grid");
+  const box = container.getBoundingClientRect();
+  const gridBox = grid?.getBoundingClientRect();
+  if (!gridBox || gridBox.width < 1 || gridBox.height < 1) {
+    return { left: 52, top: 28, right: container.clientWidth - 8, bottom: container.clientHeight - 24 };
+  }
+  return {
+    left: gridBox.left - box.left,
+    top: gridBox.top - box.top,
+    right: gridBox.right - box.left,
+    bottom: gridBox.bottom - box.top,
+  };
 }
 
-function placeLabels(spots: LabelSpot[], width: number, height: number): PlacedLabel[] {
-  const boxes: { x: number; y: number; w: number; h: number }[] = [];
-  const placed: PlacedLabel[] = [];
-  const ordered = [...spots].sort((a, b) => a.cy - b.cy || a.cx - b.cx);
-  for (const spot of ordered) {
-    const w = spot.label.length * 6.4 + 2;
-    const h = 14;
-    const preferRight = spot.cx + spot.radius + 4 + w < width - 4;
-    const x = preferRight ? spot.cx + spot.radius + 4 : spot.cx - spot.radius - 4 - w;
-    const base = spot.cy - h / 2;
-    let y = base;
-    for (let step = 0; step < 12; step += 1) {
-      const direction = step % 2 === 0 ? 1 : -1;
-      const distance = Math.ceil(step / 2) * (h + 1);
-      const candidate = base + direction * distance;
-      if (candidate < 2 || candidate + h > height - 2) continue;
-      const hits = boxes.some(
-        (box) =>
-          x < box.x + box.w && x + w > box.x && candidate < box.y + box.h && candidate + h > box.y,
-      );
-      if (!hits) {
-        y = candidate;
-        break;
-      }
-    }
-    boxes.push({ x, y, w, h });
-    placed.push({ id: spot.id, x, y, label: spot.label });
-  }
-  return placed;
+function labelWidth(label: string): number {
+  const probe = measure();
+  if (!probe) return label.length * 6.6 + 4;
+  probe.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+  return Math.ceil(probe.measureText(label).width) + 2;
+}
+
+function measure(): CanvasRenderingContext2D | null {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  return canvas.getContext("2d");
 }
 
 function sameLabels(current: PlacedLabel[], next: PlacedLabel[]): boolean {
   if (current.length !== next.length) return false;
-  return current.every(
-    (label, index) =>
-      label.id === next[index]?.id &&
-      label.x === next[index]?.x &&
-      label.y === next[index]?.y &&
-      label.label === next[index]?.label,
-  );
+  return current.every((label, index) => {
+    const other = next[index];
+    return (
+      label.id === other?.id &&
+      label.x === other.x &&
+      label.y === other.y &&
+      label.label === other.label &&
+      label.leader?.x1 === other.leader?.x1 &&
+      label.leader?.y1 === other.leader?.y1
+    );
+  });
 }

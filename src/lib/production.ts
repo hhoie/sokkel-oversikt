@@ -615,6 +615,8 @@ export interface ProductionKpis {
   ytd: number;
   producing: number;
   largest: { name: string; value: number } | null;
+  /** Gass delt på o.e. i siste hele år. Uavhengig av olje/gass/o.e.-velgeren. */
+  gasShare: number | null;
 }
 
 export function productionKpis(
@@ -626,19 +628,32 @@ export function productionKpis(
   let total = 0;
   let completeYear = 0;
   let ytd = 0;
+  let yearGas = 0;
+  let yearOe = 0;
   let largest: { name: string; value: number } | null = null;
   for (const field of chosen) {
     total += producedToDate(field, product);
     const year = field.years.find((item) => item.year === file.lastCompleteYear);
     const yearValue = year ? productValue(year, product) : 0;
     completeYear += yearValue;
+    if (year) {
+      yearGas += year.gas;
+      yearOe += year.oe;
+    }
     if (field.ytd) ytd += productValue(field.ytd, product);
     if (yearValue > 0 && (largest == null || yearValue > largest.value)) {
       largest = { name: field.name, value: yearValue };
     }
   }
   const producing = chosen.filter((field) => field.status === "producing").length;
-  return { total, completeYear, ytd, producing, largest };
+  return {
+    total,
+    completeYear,
+    ytd,
+    producing,
+    largest,
+    gasShare: yearOe > 0 ? yearGas / yearOe : null,
+  };
 }
 
 export function fieldsInSelection(

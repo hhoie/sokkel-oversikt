@@ -93,7 +93,7 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
   const selectedField = file.fields.find((field) => field.id === selected) ?? null;
   const ytdLabel =
     file.ytdYear != null && file.throughMonth != null
-      ? `t.o.m. ${monthName(file.throughMonth)}`
+      ? `${unit}, t.o.m. ${monthName(file.throughMonth)}`
       : "ikke rapportert";
 
   const stackData = stack.points.map((point) => ({ year: point.year, ...point.values }));
@@ -144,7 +144,7 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
             Tallene kommer fra FactPages-CSV fordi API-et ikke svarte.
           </p>
         )}
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Nøkkeltall">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Nøkkeltall">
           <Kpi
             label="Samlet produsert"
             value={formatVolume(kpis.total)}
@@ -174,6 +174,11 @@ export function ProductionPanel({ file, onOpenAbout }: ProductionPanelProps) {
                 : "Ingen produksjon"
             }
             compact
+          />
+          <Kpi
+            label={`Andel gass i ${file.lastCompleteYear}`}
+            value={kpis.gasShare == null ? "–" : formatPercent(kpis.gasShare)}
+            hint="% av o.e."
           />
         </section>
         <MethodLink anchor="tall-produksjon" onOpen={onOpenAbout} />

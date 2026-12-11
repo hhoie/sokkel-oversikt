@@ -99,7 +99,11 @@ export function DiscoveryPanel({ file, onOpenAbout }: DiscoveryPanelProps) {
           </p>
         )}
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Nøkkeltall">
-          <Kpi label="Antall funn" value={formatNumber(counted.length)} hint="Alle funn i utvalget" />
+          <Kpi
+            label="Antall funn"
+            value={formatNumber(counted.length)}
+            hint="Alle funn registrert hos Sodir, også fra andre brønntyper"
+          />
           <Kpi
             label="Med kjent størrelse"
             value={formatNumber(sized.length)}

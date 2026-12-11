@@ -139,18 +139,9 @@ export default function App() {
       <header className="bg-fjord text-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-end sm:justify-between sm:px-6">
           <div>
-            <p className="text-sm font-medium text-white/70">Norsk sokkel</p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-              Leteboring på norsk sokkel
-            </h1>
-            <p className="mt-2 max-w-xl text-base text-white/85">
-              {tab === "funn"
-                ? "Hvor store er funnene, og når ble de gjort?"
-                : tab === "produksjon"
-                  ? "Hva er produsert, og hva er igjen?"
-                  : tab === "om"
-                    ? "Hva tallene betyr, og hvor de kommer fra."
-                    : "Hvor borer vi, hvem borer, og hvor ofte finner vi noe?"}
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Sokkeloversikt</h1>
+            <p className="mt-2 max-w-xl text-balance text-sm leading-snug text-white/85 sm:text-base">
+              Leting, funn og produksjon på norsk sokkel siden 1966
             </p>
             <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Visning">
               <TabButton selected={tab === "bronn"} onSelect={() => chooseTab("bronn")}>
@@ -279,6 +270,8 @@ export default function App() {
           <AboutPage
             wells={data ? wells : null}
             reservesAsOf={discoveries?.reservesAsOf ?? null}
+            discoveryCount={discoveries?.discoveries.length ?? null}
+            sizeCount={discoveries?.sizes.length ?? null}
             production={
               production
                 ? {
@@ -330,7 +323,7 @@ function TabButton({
       type="button"
       role="tab"
       aria-selected={selected}
-      className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+      className={`rounded-full px-2.5 py-1.5 text-sm font-medium sm:px-3 ${
         selected ? "bg-white text-fjord" : "bg-white/15 text-white hover:bg-white/25"
       }`}
       onClick={onSelect}
