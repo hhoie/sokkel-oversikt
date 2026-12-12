@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
   ResponsiveContainer,
@@ -49,51 +49,70 @@ interface DiscoveryTimelineProps {
 /** Mindre enn kartet, men samme forhold: arealet følger størrelsen. */
 const CHART_SCALE = 0.42;
 
-export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimelineProps) {
-  const points: TimelinePoint[] = rows.flatMap((row) => {
-    const value = measureOf(row, measure);
-    if (value <= 0) return [];
-    return [
-      {
-        id: row.id,
-        name: row.name,
-        label: knownName(row.name) ?? row.name,
-        year: row.year,
-        measure: value,
-        kind: row.kind,
-        hc: row.hc,
-        showLabel: labeledIds.has(row.id),
-      },
-    ];
-  });
+export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimelineProps) {
+  const points = useMemo<TimelinePoint[]>(
+    () =>
+      rows.flatMap((row) => {
+        const value = measureOf(row, measure);
+        if (value <= 0) return [];
+        return [
+          {
+            id: row.id,
+            name: row.name,
+            label: knownName(row.name) ?? row.name,
+            year: row.year,
+            measure: value,
+            kind: row.kind,
+            hc: row.hc,
+            showLabel: labeledIds.has(row.id),
+          },
+        ];
+      }),
+    [rows, measure, labeledIds],
+  );
   const spots = useRef(new Map<string, Omit<LabelSpot, "width">>());
   const circles = useRef(new Map<string, CircleMark>());
   const chartRef = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<number | null>(null);
   const placeQueued = useRef(false);
+  const topLaneRef = useRef(0);
+  const widthRef = useRef(0);
   const [placed, setPlaced] = useState<PlacedLabel[]>([]);
   const [topLane, setTopLane] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const [hoverSpot, setHoverSpot] = useState<Omit<LabelSpot, "width"> | null>(null);
   const pointAt = useCallback((id: string | null) => {
     if (hoverTimer.current != null) window.clearTimeout(hoverTimer.current);
-    if (id) {
-      setHoverId(id);
-      setHoverSpot(spots.current.get(id) ?? null);
-    } else {
+    if (id) setHoverId(id);
+    else {
       hoverTimer.current = window.setTimeout(() => {
         setHoverId(null);
-        setHoverSpot(null);
       }, 60);
     }
   }, []);
+
+  const unit = measureUnit(measure);
+  const measures = points.map((point) => point.measure);
+  const min = Math.min(...measures);
+  const max = Math.max(...measures);
+  const yDomain: [number, number] = [Math.max(min / 2, 0.05), max * 1.7];
+  const parked =
+    hoverId && !placed.some((label) => label.id === hoverId) ? spots.current.get(hoverId) ?? null : null;
+
   const placeNow = useCallback(() => {
     if (placeQueued.current) return;
     placeQueued.current = true;
     queueMicrotask(() => {
       placeQueued.current = false;
       const box = chartRef.current;
-      if (!box) return;
+      if (!box || circles.current.size === 0) return;
+      const keep = new Set(points.map((point) => point.id));
+      const labeled = new Set(points.filter((point) => point.showLabel).map((point) => point.id));
+      for (const id of circles.current.keys()) {
+        if (!keep.has(id)) circles.current.delete(id);
+      }
+      for (const id of spots.current.keys()) {
+        if (!labeled.has(id)) spots.current.delete(id);
+      }
       const plot = plotBox(box);
       const frame: PlotBox = { left: plot.left, top: 2, right: box.clientWidth - 4, bottom: plot.bottom };
       const next = placeLabels(
@@ -102,37 +121,29 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
         [...circles.current.values()],
         frame,
       );
-      setTopLane((current) => (current === next.topLane ? current : next.topLane));
-      setPlaced((current) => {
-        if (next.topLane > 0 && plot.top < next.topLane + 4) return current;
-        return sameLabels(current, next.labels) ? current : next.labels;
-      });
+      if (next.topLane > topLaneRef.current + 1) {
+        topLaneRef.current = next.topLane;
+        setTopLane(next.topLane);
+        return;
+      }
+      setPlaced((current) => (sameLabels(current, next.labels) ? current : next.labels));
     });
-  }, []);
-
-  const unit = measureUnit(measure);
-  const measures = points.map((point) => point.measure);
-  const min = Math.min(...measures);
-  const max = Math.max(...measures);
-  const yDomain: [number, number] = [Math.max(min / 2, 0.05), max * 1.7];
-  const parked = hoverSpot && !placed.some((label) => label.id === hoverSpot.id) ? hoverSpot : null;
+  }, [points]);
 
   useLayoutEffect(() => {
-    const keep = new Set(points.map((point) => point.id));
-    const labeled = new Set(points.filter((point) => point.showLabel).map((point) => point.id));
-    for (const id of circles.current.keys()) {
-      if (!keep.has(id)) circles.current.delete(id);
-    }
-    for (const id of spots.current.keys()) {
-      if (!labeled.has(id)) spots.current.delete(id);
-    }
-    placeNow();
     const box = chartRef.current;
     if (!box) return;
-    const observer = new ResizeObserver(() => placeNow());
+    const sync = () => {
+      const next = box.clientWidth;
+      if (next === widthRef.current) return;
+      widthRef.current = next;
+      placeNow();
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [points, placeNow]);
+  }, [placeNow]);
 
   return (
     <article id="tidslinje" className="scroll-mt-6 rounded-2xl border border-line bg-white p-4">
@@ -280,7 +291,7 @@ export function DiscoveryTimeline({ rows, measure, labeledIds }: DiscoveryTimeli
       </div>
     </article>
   );
-}
+});
 
 function Bubble(props: {
   cx?: number;

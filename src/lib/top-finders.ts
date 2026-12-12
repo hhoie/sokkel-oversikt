@@ -32,8 +32,9 @@ export function topFinders(
   limit = 10,
 ): FinderRow[] {
   const produced = mode === "produced" ? producedByName(fields) : null;
+  const tracks = trackIndex(wells);
   const rows = sizes
-    .map((row) => toRow(row, wells, produced))
+    .map((row) => toRow(row, tracks, produced))
     .filter((row) => row.oe > 0 && row.wellName !== "");
   rows.sort(
     (a, b) => b.oe - a.oe || a.year - b.year || a.wellName.localeCompare(b.wellName, "nb"),
@@ -41,12 +42,22 @@ export function topFinders(
   return rows.slice(0, limit).map((row, index) => ({ ...row, place: index + 1 }));
 }
 
+function trackIndex(wells: readonly Well[]): Map<string, { well: Well; track: Well["tracks"][number] }> {
+  const index = new Map<string, { well: Well; track: Well["tracks"][number] }>();
+  for (const well of wells) {
+    for (const track of well.tracks) {
+      if (!index.has(track.name)) index.set(track.name, { well, track });
+    }
+  }
+  return index;
+}
+
 function toRow(
   row: SizeUnit,
-  wells: readonly Well[],
+  tracks: Map<string, { well: Well; track: Well["tracks"][number] }>,
   produced: Map<string, number> | null,
 ): FinderRow {
-  const located = findTrack(wells, row.wellName);
+  const located = row.wellName ? tracks.get(row.wellName) ?? null : null;
   const main = row.mainNames[0];
   const oe = produced ? (produced.get(fieldKey(row.fieldName ?? "")) ?? 0) : row.oe;
   return {
@@ -59,18 +70,6 @@ function toRow(
     oe: Math.round(oe * 1000) / 1000,
     wellId: located?.well.name ?? row.wellName,
   };
-}
-
-function findTrack(
-  wells: readonly Well[],
-  wellName: string,
-): { well: Well; track: Well["tracks"][number] } | null {
-  if (!wellName) return null;
-  for (const well of wells) {
-    const track = well.tracks.find((item) => item.name === wellName);
-    if (track) return { well, track };
-  }
-  return null;
 }
 
 function fieldKey(name: string): string {

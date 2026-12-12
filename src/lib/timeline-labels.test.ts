@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { placeLabels, type CircleMark, type LabelSpot, type PlacedLabel, type PlotBox } from "./timeline-labels.ts";
 
@@ -99,6 +100,62 @@ test("Snorre og Snøhvit har egen strek eller vises ved hover, aldri på feil si
       assert.ok(leaderLength(label) > 8, `${id} sin strek er usynlig @ ${width}`);
     }
   }
+});
+
+test("bred graf med mange sirkler plasserer etikettene med en gang", () => {
+  const width = 1280;
+  const probe = placeLabels(fields(width, 40), box(width, 40));
+  const top = probe.topLane + 16;
+  const plot = box(width, top);
+  const frame: PlotBox = { left: plot.left, top: 2, right: plot.right, bottom: plot.bottom };
+  const spots = fields(width, top);
+  const circles: CircleMark[] = [...spots];
+  // Tett nok til at rette streker treffer andre sirkler, som på Funn-fanen.
+  let index = 0;
+  for (let x = plot.left + 8; x < plot.right - 8; x += 22) {
+    for (let y = plot.top + 10; y < plot.bottom - 8; y += 22) {
+      circles.push({ id: `ekstra-${index}`, cx: x, cy: y, radius: 8 });
+      index += 1;
+    }
+  }
+  const started = performance.now();
+  const placement = placeLabels(spots, plot, circles, frame);
+  const elapsed = performance.now() - started;
+  assert.ok(elapsed < 500, `tok ${elapsed.toFixed(0)} ms`);
+  assert.ok(placement.labels.length >= 6, `bare ${placement.labels.length} etiketter`);
+});
+
+test("de 218 størrelsene på sokkelen plasseres med en gang", () => {
+  const file = JSON.parse(readFileSync(new URL("../../public/data/discoveries.json", import.meta.url), "utf8")) as {
+    sizes: { id: string; name: string; year: number; oe: number }[];
+  };
+  const width = 1280;
+  const ranked = file.sizes.filter((row) => row.oe > 0).sort((a, b) => b.oe - a.oe);
+  const labeled = new Set(ranked.slice(0, 10).map((row) => row.id));
+  const min = Math.min(...ranked.map((row) => row.oe));
+  const max = Math.max(...ranked.map((row) => row.oe));
+  const y0 = Math.log(Math.max(min / 2, 0.05));
+  const y1 = Math.log(max * 1.7);
+  const yearMin = Math.min(...ranked.map((row) => row.year)) - 2;
+  const yearMax = Math.max(...ranked.map((row) => row.year)) + 2;
+  const plot: PlotBox = { left: 52, top: 150, right: width - 12, bottom: 476 };
+  const frame: PlotBox = { left: plot.left, top: 2, right: width - 4, bottom: plot.bottom };
+  const circles: CircleMark[] = [];
+  const spots: LabelSpot[] = [];
+  for (const row of ranked) {
+    const cx = plot.left + ((row.year - yearMin) / (yearMax - yearMin)) * (plot.right - plot.left);
+    const cy = plot.bottom - ((Math.log(row.oe) - y0) / (y1 - y0)) * (plot.bottom - plot.top);
+    const radius = Math.sqrt(row.oe) * 0.42;
+    const circle = { id: row.id, cx, cy, radius };
+    circles.push(circle);
+    if (!labeled.has(row.id)) continue;
+    spots.push({ ...circle, label: row.name, width: row.name.length * 6.6 + 4 });
+  }
+  const started = performance.now();
+  const placement = placeLabels(spots, plot, circles, frame);
+  const elapsed = performance.now() - started;
+  assert.ok(elapsed < 50, `tok ${elapsed.toFixed(0)} ms`);
+  assert.ok(placement.labels.length >= 6, `bare ${placement.labels.length} etiketter`);
 });
 
 function layout(width: number) {

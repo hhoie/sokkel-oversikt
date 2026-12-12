@@ -138,7 +138,7 @@ export function DiscoveryPanel({
   const developed = counted.filter((row) => row.fieldId != null).length;
   const sumOe = sized.reduce((sum, row) => sum + row.oe, 0);
   const largest = ranked[0] ?? null;
-  const labeled = new Set(ranked.slice(0, 10).map((row) => row.id));
+  const labeled = useMemo(() => new Set(ranked.slice(0, 10).map((row) => row.id)), [ranked]);
   const needle = query.trim().toLocaleLowerCase("nb");
   const searched = needle
     ? ranked.filter((row) => matchesQuery(row, needle))

@@ -42,7 +42,9 @@ import {
   type ViewState,
 } from "./lib/view-url";
 import { explorationCounts, groupWells } from "./lib/wells";
-import type { DiscoveryFile, ProductionFile, SizeUnit, WellFile } from "./types";
+import type { DiscoveryFile, FieldProduction, ProductionFile, SizeUnit, WellFile } from "./types";
+
+const NO_FIELDS: FieldProduction[] = [];
 
 type Tab = AppTab;
 
@@ -634,7 +636,7 @@ export default function App() {
             <DiscoveryPanel
               file={discoveries}
               wells={wells}
-              fields={production?.fields ?? []}
+              fields={production?.fields ?? NO_FIELDS}
               productionReady={production != null}
               onOpenAbout={openAbout}
               onOpenWell={openDiscoveryWell}

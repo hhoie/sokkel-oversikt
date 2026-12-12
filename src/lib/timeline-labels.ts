@@ -60,6 +60,24 @@ export function placeLabels(
   circles: readonly CircleMark[] = spots,
   frame: PlotBox = plot,
 ): Placement {
+  const previousGrid = circleGrid;
+  const previousOccupancy = occupancy;
+  circleGrid = buildCircleGrid(circles);
+  occupancy = buildOccupancy(circles);
+  try {
+    return arrangeLabels(spots, plot, circles, frame);
+  } finally {
+    circleGrid = previousGrid;
+    occupancy = previousOccupancy;
+  }
+}
+
+function arrangeLabels(
+  spots: LabelSpot[],
+  plot: PlotBox,
+  circles: readonly CircleMark[],
+  frame: PlotBox,
+): Placement {
   const groups = clusterSpots(spots, circles);
   const packed = groups.filter((group) => group.length >= 3);
   const loose = groups.filter((group) => group.length < 3).flat();
@@ -245,10 +263,16 @@ function laneChoices(
     const candidates = delta === 0 ? [preferred] : [preferred - delta, preferred + delta];
     for (const upX of candidates) {
       if (upX < minX || upX > maxX || found.length >= 8) continue;
-      const risen = riseLeader(spot, upX, labelX, slot.mid);
-      const leader = pathOk(risen, spot, circles, paths, 0.2)
-        ? risen
-        : shelfLeader(spot, upX, labelX, slot.mid, circles, paths);
+      const above = slot.mid < spot.cy;
+      const outerY = above ? spot.cy - spot.radius - 20 : spot.cy + spot.radius + 20;
+      const riseClear =
+        !rasterHits({ x: upX, y: outerY }, { x: upX, y: slot.mid }, spot.id) &&
+        !rasterHits({ x: upX, y: slot.mid }, { x: labelX, y: slot.mid }, spot.id);
+      const risen = riseClear ? riseLeader(spot, upX, labelX, slot.mid) : null;
+      const leader =
+        risen && pathOk(risen, spot, circles, paths, 0.2)
+          ? risen
+          : shelfLeader(spot, upX, labelX, slot.mid, circles, paths);
       if (leader) found.push({ x: upX, leader });
     }
   }
@@ -265,6 +289,13 @@ function shelfLeader(
 ): LeaderPoint[] | null {
   const floor = spot.cy + spot.radius + 2;
   for (let shelf = floor; shelf <= floor + 36; shelf += 2) {
+    if (
+      rasterHits({ x: spot.cx, y: shelf }, { x: upX, y: shelf }, spot.id) ||
+      rasterHits({ x: upX, y: shelf }, { x: upX, y: labelMid }, spot.id) ||
+      rasterHits({ x: upX, y: labelMid }, { x: labelX, y: labelMid }, spot.id)
+    ) {
+      continue;
+    }
     const rim = pointOnCircle(spot, spot.cx, shelf + 20);
     const leader = dedupePoints([
       rim,
@@ -349,7 +380,9 @@ function gridLeader(
   taken: LeaderPoint[][],
   frame: PlotBox,
 ): LeaderPoint[] | null {
-  const step = 1;
+  const span = Math.max(labelX - frame.left, frame.bottom - frame.top, 1);
+  // Ett piksel per rute gjør søket til titalls sekunder på et bredt skrivebord.
+  const step = Math.max(4, Math.ceil(span / 72));
   const minX = frame.left;
   const minY = frame.top;
   const cols = Math.max(1, Math.floor((labelX - minX) / step));
@@ -637,16 +670,216 @@ function pointsOk(points: LeaderPoint[], selfId: string, circles: readonly Circl
   return true;
 }
 
+interface CircleGrid {
+  cell: number;
+  maxRadius: number;
+  buckets: Map<number, CircleMark[]>;
+}
+
+/** Bygges én gang per plassering. Søket spør bare bøtter nær streken, ikke alle sirklene. */
+let circleGrid: CircleGrid | null = null;
+
+interface Occupancy {
+  minX: number;
+  minY: number;
+  cols: number;
+  rows: number;
+  /** 0 er ledig. Ellers er verdien indeksen i ids, pluss 1. */
+  owners: Uint16Array;
+  shared: Uint8Array;
+  ids: string[];
+  /** Neste fylte piksel til høyre på raden, eller cols. */
+  nextX: Int32Array;
+  /** Neste fylte piksel nedover i kolonnen, eller rows. */
+  nextY: Int32Array;
+}
+
+/** Piksler som ligger i en sirkel. Streksjekken leser raden i stedet for å måle hver sirkel. */
+let occupancy: Occupancy | null = null;
+
+function buildOccupancy(circles: readonly CircleMark[]): Occupancy {
+  let minX = 0;
+  let minY = 0;
+  let maxX = 0;
+  let maxY = 0;
+  for (const circle of circles) {
+    const pad = circle.radius + 2;
+    minX = Math.min(minX, circle.cx - pad);
+    minY = Math.min(minY, circle.cy - pad);
+    maxX = Math.max(maxX, circle.cx + pad);
+    maxY = Math.max(maxY, circle.cy + pad);
+  }
+  minX = Math.floor(minX);
+  minY = Math.floor(minY);
+  const cols = Math.max(1, Math.ceil(maxX) - minX + 1);
+  const rows = Math.max(1, Math.ceil(maxY) - minY + 1);
+  const owners = new Uint16Array(cols * rows);
+  const shared = new Uint8Array(cols * rows);
+  const ids = circles.map((circle) => circle.id);
+  circles.forEach((circle, circleIndex) => {
+    const limit = circle.radius + 1;
+    const limit2 = limit * limit;
+    const id = circleIndex + 1;
+    const x0 = Math.max(0, Math.floor(circle.cx - limit) - minX);
+    const x1 = Math.min(cols - 1, Math.ceil(circle.cx + limit) - minX);
+    const y0 = Math.max(0, Math.floor(circle.cy - limit) - minY);
+    const y1 = Math.min(rows - 1, Math.ceil(circle.cy + limit) - minY);
+    for (let y = y0; y <= y1; y += 1) {
+      const dy = y + minY - circle.cy;
+      const dy2 = dy * dy;
+      const row = y * cols;
+      for (let x = x0; x <= x1; x += 1) {
+        const dx = x + minX - circle.cx;
+        if (dx * dx + dy2 > limit2) continue;
+        const cell = row + x;
+        const owner = owners[cell] ?? 0;
+        if (owner === 0) owners[cell] = id;
+        else if (owner !== id) shared[cell] = 1;
+      }
+    }
+  });
+  const nextX = new Int32Array(cols * rows);
+  const nextY = new Int32Array(cols * rows);
+  for (let y = 0; y < rows; y += 1) {
+    let next = cols;
+    const row = y * cols;
+    for (let x = cols - 1; x >= 0; x -= 1) {
+      if ((owners[row + x] ?? 0) !== 0) next = x;
+      nextX[row + x] = next;
+    }
+  }
+  for (let x = 0; x < cols; x += 1) {
+    let next = rows;
+    for (let y = rows - 1; y >= 0; y -= 1) {
+      const cell = y * cols + x;
+      if ((owners[cell] ?? 0) !== 0) next = y;
+      nextY[cell] = next;
+    }
+  }
+  return { minX, minY, cols, rows, owners, shared, ids, nextX, nextY };
+}
+
+function cellBlocks(grid: Occupancy, cell: number, selfId: string): boolean {
+  const owner = grid.owners[cell] ?? 0;
+  if (owner === 0) return false;
+  return grid.shared[cell] === 1 || grid.ids[owner - 1] !== selfId;
+}
+
+function rasterHits(from: LeaderPoint, to: LeaderPoint, selfId: string): boolean {
+  const grid = occupancy;
+  if (!grid) return false;
+  const { minX, minY, cols, rows, nextX, nextY } = grid;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dy) <= 0.75) {
+    const y = Math.round(from.y) - minY;
+    const x0 = Math.round(Math.min(from.x, to.x)) - minX;
+    const x1 = Math.round(Math.max(from.x, to.x)) - minX;
+    for (let row = y - 1; row <= y + 1; row += 1) {
+      if (row < 0 || row >= rows) continue;
+      let x = Math.max(0, x0);
+      const end = Math.min(cols - 1, x1);
+      const base = row * cols;
+      while (x <= end) {
+        const next = nextX[base + x] ?? cols;
+        if (next > end) break;
+        if (cellBlocks(grid, base + next, selfId)) return true;
+        x = next + 1;
+      }
+    }
+    return false;
+  }
+  if (Math.abs(dx) <= 0.75) {
+    const x = Math.round(from.x) - minX;
+    const y0 = Math.round(Math.min(from.y, to.y)) - minY;
+    const y1 = Math.round(Math.max(from.y, to.y)) - minY;
+    for (let col = x - 1; col <= x + 1; col += 1) {
+      if (col < 0 || col >= cols) continue;
+      let y = Math.max(0, y0);
+      const end = Math.min(rows - 1, y1);
+      while (y <= end) {
+        const next = nextY[y * cols + col] ?? rows;
+        if (next > end) break;
+        if (cellBlocks(grid, next * cols + col, selfId)) return true;
+        y = next + 1;
+      }
+    }
+    return false;
+  }
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy)));
+  for (let step = 0; step <= steps; step += 1) {
+    const t = step / steps;
+    const x = Math.round(from.x + dx * t) - minX;
+    const y = Math.round(from.y + dy * t) - minY;
+    if (x < 0 || y < 0 || x >= cols || y >= rows) continue;
+    if (cellBlocks(grid, y * cols + x, selfId)) return true;
+  }
+  return false;
+}
+
+function buildCircleGrid(circles: readonly CircleMark[]): CircleGrid {
+  const cell = 32;
+  const buckets = new Map<number, CircleMark[]>();
+  let maxRadius = 0;
+  for (const circle of circles) {
+    if (circle.radius > maxRadius) maxRadius = circle.radius;
+    const key = bucketKey(circle.cx, circle.cy, cell);
+    const list = buckets.get(key);
+    if (list) list.push(circle);
+    else buckets.set(key, [circle]);
+  }
+  return { cell, maxRadius, buckets };
+}
+
+function bucketKey(x: number, y: number, cell: number): number {
+  return (Math.floor(x / cell) + 10000) * 20001 + (Math.floor(y / cell) + 10000);
+}
+
+function hitsNearby(
+  grid: CircleGrid,
+  minX: number,
+  minY: number,
+  maxX: number,
+  maxY: number,
+  selfId: string,
+  hit: (circle: CircleMark) => boolean,
+): boolean {
+  const { cell } = grid;
+  const col0 = Math.floor(minX / cell) - 1;
+  const col1 = Math.floor(maxX / cell) + 1;
+  const row0 = Math.floor(minY / cell) - 1;
+  const row1 = Math.floor(maxY / cell) + 1;
+  for (let row = row0; row <= row1; row += 1) {
+    for (let col = col0; col <= col1; col += 1) {
+      const list = grid.buckets.get((col + 10000) * 20001 + (row + 10000));
+      if (!list) continue;
+      for (const circle of list) {
+        if (circle.id === selfId) continue;
+        if (hit(circle)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function stepClears(from: LeaderPoint, to: LeaderPoint, spot: LabelSpot, circles: readonly CircleMark[]): boolean {
   if (segmentDistance(spot.cx, spot.cy, from.x, from.y, to.x, to.y) < spot.radius - 0.35) return false;
   const midX = (from.x + to.x) / 2;
   const midY = (from.y + to.y) / 2;
-  for (const circle of circles) {
-    if (circle.id === spot.id) continue;
-    if (Math.hypot(midX - circle.cx, midY - circle.cy) > circle.radius + 4) continue;
-    if (segmentDistance(circle.cx, circle.cy, from.x, from.y, to.x, to.y) < circle.radius - 0.05) return false;
+  const near = (circle: CircleMark) => {
+    if (Math.hypot(midX - circle.cx, midY - circle.cy) > circle.radius + 4) return false;
+    return segmentDistance(circle.cx, circle.cy, from.x, from.y, to.x, to.y) < circle.radius - 0.05;
+  };
+  const grid = circleGrid;
+  if (!grid) {
+    for (const circle of circles) {
+      if (circle.id === spot.id) continue;
+      if (near(circle)) return false;
+    }
+    return true;
   }
-  return true;
+  const reach = grid.maxRadius + 4;
+  return !hitsNearby(grid, midX - reach, midY - reach, midX + reach, midY + reach, spot.id, near);
 }
 
 function segmentClear(
@@ -656,6 +889,7 @@ function segmentClear(
   selfId: string,
   padding: number,
 ): boolean {
+  if (occupancy) return !rasterHits(from, to, selfId);
   for (const circle of circles) {
     if (circle.id === selfId) continue;
     if (segmentDistance(circle.cx, circle.cy, from.x, from.y, to.x, to.y) < circle.radius + padding) return false;
