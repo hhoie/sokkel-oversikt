@@ -51,8 +51,8 @@ const RUN = 36;
 
 /**
  * De ti største får en etikett med strek til sin egen sirkel.
- * Mangler det en strek som verken treffer en sirkel eller krysser en annen strek, vises navnet ved hover.
- * En tett klynge får en kolonne over og til høyre, sortert etter x, så strekene ikke krysser.
+ * En tett klynge får en kolonne rett over grafen, sortert etter x, så strekene ikke krysser.
+ * Får en av dem ikke en fri bane, står den likevel i kolonnen med en strek.
  */
 export function placeLabels(
   spots: LabelSpot[],
@@ -82,10 +82,8 @@ function arrangeLabels(
   const packed = groups.filter((group) => group.length >= 3);
   const loose = groups.filter((group) => group.length < 3).flat();
   const slots = packed.reduce((max, group) => Math.max(max, group.length), 0);
-  const fullLane = slots > 0 ? slots * ROW + 12 : 0;
-  // Fire rader er det minste kolonnen beholder. Mindre toppmarg gir høyere plot.
-  const fittedLane = slots > 0 ? Math.min(slots, 4) * ROW + 12 : 0;
-  const laneReady = plot.top >= fittedLane + 8;
+  const fullLane = slots > 0 ? slots * ROW + 4 : 0;
+  const laneReady = plot.top >= fullLane;
 
   const boxes: Box[] = [];
   const taken: LeaderPoint[][] = [];
@@ -105,18 +103,16 @@ function arrangeLabels(
     labels.push(placeLoose(spot, plot, frame, circles, boxes, taken));
   }
 
-  const columnRows = laneReady ? columnRowCount(labels, plot) : 0;
-  const topLane = columnRows > 0 ? columnRows * ROW + 4 : fullLane;
+  const topLane = laneReady ? laneUsed(labels, plot, fullLane) : fullLane;
   return { labels, topLane };
 }
 
-/** Rader som faktisk står over plottet, ikke ledige plasser i klyngen. */
-function columnRowCount(labels: PlacedLabel[], plot: PlotBox): number {
+/** Piksler fra øverste etikett over plottet ned til plottet. */
+function laneUsed(labels: PlacedLabel[], plot: PlotBox, fallback: number): number {
   const above = labels.filter((label) => label.y + LABEL_HEIGHT <= plot.top + 1);
-  if (above.length === 0) return 0;
-  const anchor = above[0];
-  if (!anchor) return 0;
-  return above.filter((label) => Math.abs(label.x - anchor.x) < 1.5).length;
+  if (above.length === 0) return fallback;
+  const top = Math.min(...above.map((label) => label.y));
+  return Math.max(0, Math.ceil(plot.top - top));
 }
 
 function placeColumn(
@@ -136,72 +132,166 @@ function placeColumn(
     ...circles.filter((circle) => circle.cx <= clusterRight + 36).map((circle) => circle.cx + circle.radius),
   );
   let x = clamp(rightEdge + RUN, frame.left, frame.right - width);
-  let y0 = Math.max(frame.top, plot.top - height - 8);
-  for (let attempt = 0; attempt < 12; attempt += 1) {
+  const y0 = Math.max(frame.top, plot.top - height - 4);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     const blocked = sorted.some((spot, index) => hitsCircles(x, y0 + index * ROW, spot.width, circles, spot.id));
     const stacked = sorted.some((_, index) => hitsBoxes(x, y0 + index * ROW, width, boxes));
     if (!blocked && !stacked) break;
-    if (attempt % 2 === 0) x = Math.max(frame.left, x - 10);
-    else y0 = Math.max(frame.top, y0 - ROW);
+    const next = Math.max(frame.left, x - 10);
+    if (next >= x) break;
+    x = next;
   }
 
-  let kept = sorted;
-  for (let dropped = 0; dropped <= 3; dropped += 1) {
-    const slots = kept.map((spot, index) => ({
-      spot,
-      y: y0 + index * ROW,
-      mid: y0 + index * ROW + LABEL_HEIGHT / 2,
-    }));
-    const sky = skyColumn(slots, x, circles, taken, frame);
-    if (sky) {
-      return slots.flatMap((slot) => {
-        const leader = sky.get(slot.spot.id);
-        if (!leader) return [];
-        boxes.push({ x, y: slot.y, w: slot.spot.width, h: LABEL_HEIGHT });
-        return [{ id: slot.spot.id, x, y: slot.y, label: slot.spot.label, leader }];
-      });
-    }
-    if (kept.length <= 4) break;
-    const smallest = kept.reduce((low, spot) => (spot.radius < low.radius ? spot : low));
-    kept = kept.filter((spot) => spot.id !== smallest.id);
-  }
   const slots = sorted.map((spot, index) => ({
     spot,
     y: y0 + index * ROW,
     mid: y0 + index * ROW + LABEL_HEIGHT / 2,
   }));
-  const orderFor = (group: ColumnSlot[]) => {
-    const buried = (slot: ColumnSlot) => !pathOk(directLeader(slot.spot, x, slot.mid), slot.spot, circles, [], 0.4);
-    return [
-      ...group.filter(buried).sort((a, b) => b.spot.radius - a.spot.radius || b.spot.cx - a.spot.cx),
-      ...group.filter((slot) => !buried(slot)).sort((a, b) => a.y - b.y || a.spot.cx - b.spot.cx),
-    ];
-  };
-  let order = orderFor(slots);
-  let routed = routeColumn(order, x, circles, taken, frame);
-  const seen = new Set<string>();
-  for (let attempt = 0; attempt < 8 && !routed.ok; attempt += 1) {
-    const key = order.map((slot) => slot.spot.id).join("|");
-    if (seen.has(key)) break;
-    seen.add(key);
-    const failed = routed.ok ? "" : routed.failed;
-    const index = order.findIndex((slot) => slot.spot.id === failed);
-    if (index <= 0) break;
-    order = order.slice();
-    const previous = order[index - 1];
-    const current = order[index];
-    if (!previous || !current) break;
-    order[index - 1] = current;
-    order[index] = previous;
-    routed = routeColumn(order, x, circles, taken, frame);
+  const sky = skyColumn(slots, x, circles, taken, frame);
+  const chosen = sky ?? greedyColumn(slots, x, circles, taken, frame);
+  if (!sky) {
+    for (const slot of slots) {
+      if (chosen.has(slot.spot.id)) continue;
+      const leader = leaderFor(slot, x, circles, taken, frame);
+      if (!leader) continue;
+      chosen.set(slot.spot.id, leader);
+      taken.push(leader);
+    }
   }
-  const chosen = routed.ok ? routed.chosen : forceColumn(slots, x, circles, taken, frame);
   return slots.flatMap((slot) => {
-    const leader = chosen.get(slot.spot.id);
-    if (!leader) return [];
+    let leader = chosen.get(slot.spot.id);
+    if (!leader) {
+      const fallback = columnFallback(slot, x, circles, taken, frame);
+      if (!fallback) return [];
+      leader = fallback;
+      taken.push(leader);
+    }
     boxes.push({ x, y: slot.y, w: slot.spot.width, h: LABEL_HEIGHT });
     return [{ id: slot.spot.id, x, y: slot.y, label: slot.spot.label, leader }];
   });
+}
+
+/**
+ * Samme søk som kolonnen, men en sirkel uten fri bane hopper over.
+ * De andre beholder streken sin.
+ */
+function greedyColumn(
+  slots: ColumnSlot[],
+  labelX: number,
+  circles: readonly CircleMark[],
+  taken: LeaderPoint[][],
+  frame: PlotBox,
+): Map<string, LeaderPoint[]> {
+  const chosen = new Map<string, LeaderPoint[]>();
+  const local: LeaderPoint[][] = [];
+  const order = [...slots].sort(
+    (a, b) => b.spot.radius - a.spot.radius || a.spot.cx - b.spot.cx || a.y - b.y,
+  );
+  for (const slot of order) {
+    const lane = laneChoices(slot, frame.left, labelX, circles, [...taken, ...local], frame)[0];
+    if (!lane) continue;
+    chosen.set(slot.spot.id, lane.leader);
+    local.push(lane.leader);
+  }
+  for (const path of local) taken.push(path);
+  return chosen;
+}
+
+/** Strek opp i kolonnen når ingen fri bane finnes. Den følger samme form som de andre. */
+function columnFallback(
+  slot: ColumnSlot,
+  labelX: number,
+  circles: readonly CircleMark[],
+  taken: LeaderPoint[][],
+  frame: PlotBox,
+): LeaderPoint[] | null {
+  const spot = slot.spot;
+  const minUp = Math.min(spot.cx, labelX - 4);
+  const maxUp = Math.max(spot.cx, labelX - 4);
+  const accept = (leader: LeaderPoint[]) => (pathFits(leader, spot, circles, taken) ? leader : null);
+  for (let upX = maxUp; upX >= minUp; upX -= 8) {
+    const risen = accept(riseLeader(spot, upX, labelX, slot.mid));
+    if (risen) return risen;
+  }
+  const around = aroundLeader(slot, labelX, circles, taken, frame);
+  if (around) return around;
+  const risen = riseLeader(spot, clamp(maxUp, frame.left + 2, labelX - 4), labelX, slot.mid);
+  return pathFits(risen, spot, circles, taken) ? risen : null;
+}
+
+/** Geometrisk sjekk, brukt når rasteret er for grovt for den siste streken. */
+function pathFits(
+  points: LeaderPoint[],
+  spot: LabelSpot,
+  circles: readonly CircleMark[],
+  taken: LeaderPoint[][],
+): boolean {
+  if (points.length < 2 || !missesSelf(points, spot) || pathsCross(points, taken)) return false;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1];
+    const to = points[index];
+    if (!from || !to) continue;
+    for (const circle of circles) {
+      if (circle.id === spot.id) continue;
+      if (segmentDistance(circle.cx, circle.cy, from.x, from.y, to.x, to.y) < circle.radius - 0.2) return false;
+    }
+  }
+  return true;
+}
+
+/** Går under og utenfor klyngen når sirklene ligger oppå hverandre. */
+function aroundLeader(
+  slot: ColumnSlot,
+  labelX: number,
+  circles: readonly CircleMark[],
+  taken: LeaderPoint[][],
+  frame: PlotBox,
+): LeaderPoint[] | null {
+  const spot = slot.spot;
+  let low = spot.cy + spot.radius + 8;
+  let side = spot.cx - spot.radius - 8;
+  let high = slot.mid - 8;
+  for (const circle of circles) {
+    if (circle.id === spot.id) continue;
+    low = Math.max(low, circle.cy + circle.radius + 6);
+    side = Math.min(side, circle.cx - circle.radius - 6);
+  }
+  for (const path of taken) {
+    for (const point of path) {
+      low = Math.max(low, point.y + 6);
+      side = Math.min(side, point.x - 6);
+      high = Math.min(high, point.y - 6);
+    }
+  }
+  low = clamp(low, frame.top + 8, frame.bottom - 4);
+  side = clamp(side, frame.left + 2, labelX - 8);
+  high = clamp(high, frame.top + 2, slot.mid - 4);
+  const straight = dedupePoints([
+    pointOnCircle(spot, spot.cx, low),
+    { x: spot.cx, y: low },
+    { x: side, y: low },
+    { x: side, y: high },
+    { x: labelX, y: high },
+    { x: labelX, y: slot.mid },
+    { x: labelX + 1, y: slot.mid },
+  ]);
+  if (pathFits(straight, spot, circles, taken)) return straight;
+  const exits = [low, spot.cy + spot.radius + 4, spot.cy, spot.cy - spot.radius - 4];
+  for (let exitY = spot.cy - spot.radius; exitY <= low; exitY += 8) exits.push(exitY);
+  for (const exitY of exits) {
+    const y = clamp(exitY, frame.top + 2, low);
+    const rim = pointOnCircle(spot, side, y);
+    const leader = dedupePoints([
+      rim,
+      { x: side, y: rim.y },
+      { x: side, y: high },
+      { x: labelX, y: high },
+      { x: labelX, y: slot.mid },
+      { x: labelX + 1, y: slot.mid },
+    ]);
+    if (pathFits(leader, spot, circles, taken)) return leader;
+  }
+  return null;
 }
 
 function pointOnCircle(spot: CircleMark, x: number, y: number): LeaderPoint {
@@ -332,43 +422,6 @@ function leaderFor(
   const direct = directLeader(slot.spot, labelX, slot.mid);
   if (pathOk(direct, slot.spot, circles, paths, 0.4)) return direct;
   return gridLeader(slot.spot, labelX, slot.mid, circles, paths, frame);
-}
-
-/** Kobler kolonnen uten å legge streker som treffer en sirkel eller krysser hverandre. */
-function routeColumn(
-  order: ColumnSlot[],
-  labelX: number,
-  circles: readonly CircleMark[],
-  taken: LeaderPoint[][],
-  frame: PlotBox,
-): { ok: true; chosen: Map<string, LeaderPoint[]> } | { ok: false; failed: string } {
-  const chosen = new Map<string, LeaderPoint[]>();
-  const local: LeaderPoint[][] = [];
-  for (const slot of order) {
-    const leader = leaderFor(slot, labelX, circles, [...taken, ...local], frame);
-    if (!leader) return { ok: false, failed: slot.spot.id };
-    chosen.set(slot.spot.id, leader);
-    local.push(leader);
-  }
-  for (const path of local) taken.push(path);
-  return { ok: true, chosen };
-}
-
-function forceColumn(
-  slots: ColumnSlot[],
-  labelX: number,
-  circles: readonly CircleMark[],
-  taken: LeaderPoint[][],
-  frame: PlotBox,
-): Map<string, LeaderPoint[]> {
-  const chosen = new Map<string, LeaderPoint[]>();
-  for (const slot of slots) {
-    const leader = leaderFor(slot, labelX, circles, taken, frame);
-    if (!leader) continue;
-    chosen.set(slot.spot.id, leader);
-    taken.push(leader);
-  }
-  return chosen;
 }
 
 /** Finner en strek gjennom ledig plass når den rette linjen treffer en annen sirkel. */

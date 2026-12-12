@@ -121,7 +121,7 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
         [...circles.current.values()],
         frame,
       );
-      if (next.topLane > topLaneRef.current + 1) {
+      if (Math.abs(next.topLane - topLaneRef.current) > 4) {
         topLaneRef.current = next.topLane;
         setTopLane(next.topLane);
         return;

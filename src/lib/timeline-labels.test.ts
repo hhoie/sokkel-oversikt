@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { knownName } from "./discovery-name.ts";
 import { placeLabels, type CircleMark, type LabelSpot, type PlacedLabel, type PlotBox } from "./timeline-labels.ts";
 
 /**
@@ -149,13 +150,34 @@ test("de 218 størrelsene på sokkelen plasseres med en gang", () => {
     const circle = { id: row.id, cx, cy, radius };
     circles.push(circle);
     if (!labeled.has(row.id)) continue;
-    spots.push({ ...circle, label: row.name, width: row.name.length * 6.6 + 4 });
+    const label = knownName(row.name) ?? row.name;
+    spots.push({ ...circle, label, width: label.length * 6.6 + 4 });
   }
   const started = performance.now();
   const placement = placeLabels(spots, plot, circles, frame);
   const elapsed = performance.now() - started;
   assert.ok(elapsed < 50, `tok ${elapsed.toFixed(0)} ms`);
-  assert.ok(placement.labels.length >= 6, `bare ${placement.labels.length} etiketter`);
+  const wanted = [
+    "Troll",
+    "Statfjord",
+    "Ekofisk",
+    "Oseberg",
+    "Åsgard",
+    "Johan Sverdrup",
+    "Gullfaks",
+    "Ormen Lange",
+    "Snorre",
+    "Snøhvit",
+  ];
+  const placedNames = new Set(placement.labels.map((label) => label.label));
+  const missing = wanted.filter((name) => !placedNames.has(name));
+  assert.deepEqual(missing, [], `mangler ${missing.join(", ")}`);
+  const above = placement.labels.filter((label) => label.y + 14 <= plot.top + 1);
+  const anchor = above[0];
+  assert.ok(anchor, "kolonnen mangler");
+  const column = above.filter((label) => Math.abs(label.x - anchor.x) < 1.5);
+  const bottom = Math.max(...column.map((label) => label.y + 14));
+  assert.ok(plot.top - bottom <= 20, `tomrom under kolonnen er ${plot.top - bottom} px`);
 });
 
 function layout(width: number) {
@@ -227,7 +249,8 @@ function assertTen(
       assert.equal(overlap, false, `${a.id} overlapper ${b.id}`);
     }
   }
-  assert.equal(linesCross(placement.labels), false);
+  const crossing = crossingPair(placement.labels);
+  assert.equal(crossing, "", crossing);
 }
 
 test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
@@ -259,12 +282,9 @@ test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
   const spots: LabelSpot[] = named.map((field) => ({ ...field, label: field.id }));
   const circles = [...spots.map(({ width: _width, label: _label, ...circle }) => circle), ...obstacles];
   const placement = placeLabels(spots, plot, circles, frame);
-  const byId = new Map(spots.map((spot) => [spot.id, spot]));
-  const hoverOnly = new Set(["Snorre", "Snøhvit"]);
   const missing = spots.filter((spot) => !placement.labels.some((label) => label.id === spot.id)).map((spot) => spot.id);
-  assert.deepEqual(missing.sort(), [...hoverOnly].sort());
+  assert.deepEqual(missing, []);
   for (const field of spots) {
-    if (hoverOnly.has(field.id)) continue;
     const label = placement.labels.find((item) => item.id === field.id);
     assert.ok(label, field.id);
     assert.ok(onOwnCircle(label, field), field.id);
@@ -275,9 +295,8 @@ test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
       assert.equal(pathHits(label, other), false, `${field.id} sin strek går gjennom ${other.id}`);
     }
   }
-  assert.equal(linesCross(placement.labels), false);
+  assert.equal(crossingPair(placement.labels), "");
   for (const id of CLUSTER) {
-    if (hoverOnly.has(id)) continue;
     const label = placement.labels.find((item) => item.id === id);
     assert.ok(label, id);
     const end = label.leader.at(-1);
@@ -363,7 +382,7 @@ function leaderLength(label: PlacedLabel): number {
   return length;
 }
 
-function linesCross(labels: PlacedLabel[]): boolean {
+function crossingPair(labels: PlacedLabel[]): string {
   const segments = labels.flatMap((label) =>
     label.leader.slice(1).map((to, index) => ({ from: label.leader[index], to, id: label.id })),
   );
@@ -372,10 +391,10 @@ function linesCross(labels: PlacedLabel[]): boolean {
       const a = segments[i];
       const b = segments[j];
       if (!a?.from || !a.to || !b?.from || !b.to || a.id === b.id) continue;
-      if (crosses(a.from, a.to, b.from, b.to)) return true;
+      if (crosses(a.from, a.to, b.from, b.to)) return `${a.id} krysser ${b.id}`;
     }
   }
-  return false;
+  return "";
 }
 
 function crosses(
