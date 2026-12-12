@@ -18,7 +18,6 @@ import { operatorAside } from "../data/company-history";
 import { operatorGroupNote } from "../data/operator-groups";
 import { areaLabel, type AreaId } from "../lib/areas";
 import { cardLicence, extraTrackLicence } from "../lib/licence";
-import { addMaritimeBorders } from "../lib/map-borders";
 import {
   discoveryHeading,
   discoveryStatus,
@@ -34,7 +33,6 @@ import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
 import { trackLabel, type Well } from "../lib/wells";
 import { useMapSupport } from "../lib/map-support";
 import { useMapScene } from "../lib/use-map-scene";
-import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { CopyLink } from "./CopyLink";
@@ -329,7 +327,6 @@ export function WellMap({
           map.getCanvas().style.cursor = "";
         });
 
-        addMaritimeBorders(map, "wells-hit");
         performance.mark("sokkel:style");
         if (dataReadyRef.current) arm(map, "wells");
         setStyleReady(true);
@@ -400,10 +397,7 @@ export function WellMap({
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />
         ) : (
-          <div className="relative">
-            <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
-            {support === true && <BorderCredit />}
-          </div>
+          <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
         )
       }
       search={

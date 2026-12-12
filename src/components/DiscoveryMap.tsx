@@ -20,12 +20,10 @@ import {
   statusLabel,
   type SizeMeasure,
 } from "../lib/discoveries";
-import { addMaritimeBorders } from "../lib/map-borders";
 import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-search";
 import { SEARCH_ZOOM, useSearchFocus } from "../lib/map-focus";
 import { useMapSupport } from "../lib/map-support";
 import { useMapScene } from "../lib/use-map-scene";
-import { BorderCredit } from "./BorderCredit";
 import { CategoryLegend } from "./CategoryLegend";
 import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { CopyLink } from "./CopyLink";
@@ -330,7 +328,6 @@ export function DiscoveryMap({
           map.getCanvas().style.cursor = "";
         });
 
-        addMaritimeBorders(map, "discoveries-hit");
         performance.mark("sokkel:style");
         if (dataReadyRef.current) arm(map, "discoveries");
         setMapEpoch((epoch) => epoch + 1);
@@ -400,10 +397,7 @@ export function DiscoveryMap({
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />
         ) : (
-          <div className="relative">
-            <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
-            {support === true && <BorderCredit />}
-          </div>
+          <div ref={containerRef} className="h-[420px] sm:h-[560px]" />
         )
       }
       search={

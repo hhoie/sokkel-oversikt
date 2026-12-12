@@ -116,7 +116,7 @@ Samlet per selskap slår sammen navn på samme selskap (samme organisasjonsnumme
 
 ## Data og app
 
-All data om brønner, funn og produksjon kommer fra Sokkeldirektoratets åpne datatjeneste, hentet hver natt og lagret som statiske filer. Grenselinjene er Kartverkets «Norges maritime grenser» (CC BY 3.0), lastet ned én gang.
+All data om brønner, funn og produksjon kommer fra Sokkeldirektoratets åpne datatjeneste, hentet hver natt og lagret som statiske filer.
 
 | Ord | Betydning |
 | --- | --- |
@@ -133,5 +133,4 @@ All data om brønner, funn og produksjon kommer fra Sokkeldirektoratets åpne da
 | wlbDiscovery | Funnet brønnbanen er knyttet til. Appen henter funnavnet herfra. |
 | wlbDiscoveryWellbore | YES = denne banen påviste et nytt funn. |
 | WGS84 / ED50 | To koordinatsystemer. Kartet bruker WGS84. Sodir leverer ED50 som standard; forskjellen er om lag 100 meter. |
-| Avgrensningslinje | Avtalt grense mot et naboland, eller yttergrensen for kontinentalsokkelen. Vises som en stiplet linje i kartet, under brønnene og funnene. Kilde: Kartverket (CC BY 3.0). |
 | Okabe–Ito | Fargepalett som også kan skilles av fargeblinde. |

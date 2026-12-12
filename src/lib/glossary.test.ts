@@ -24,7 +24,6 @@ test("forklaringene til markørene finnes ett sted", () => {
   assert.match(meaningOf(glossary, "Sleipner-området") ?? "", /Sleipner Øst/);
   assert.match(meaningOf(glossary, "Hvor mye er dette?") ?? "", /siste hele år/);
   assert.match(meaningOf(glossary, "Utvinningstillatelse (PL)") ?? "", /PL 065/);
-  assert.match(meaningOf(glossary, "Avgrensningslinje") ?? "", /Kartverket/);
   assert.match(meaningOf(glossary, "Hovedfunn") ?? "", /eldste/);
   const filled = fillGlossary("Brønner{wellCounts}. Rate{rates}", {
     wellCounts: ": 10 brønner og 12 brønnbaner",
