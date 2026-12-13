@@ -240,7 +240,7 @@ export function ProductionPanel({
           <h2 className="text-base font-semibold text-ink">Produksjon per år</h2>
           <p className="mb-3 text-sm text-muted">
             De 10 største feltene i perioden, resten som Andre felt. Til og med{" "}
-            {file.lastCompleteYear}, i {unit}. Klikk et felt i forklaringen for å se bare det.
+            {file.lastCompleteYear}, i {unit}{unit.endsWith(".") ? "" : "."} Klikk et felt i forklaringen for å se bare det.
           </p>
           {stack.series.length === 0 ? (
             <p className="text-sm text-muted">Ingen produksjon i utvalget.</p>
