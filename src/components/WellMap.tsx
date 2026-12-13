@@ -402,8 +402,8 @@ export function WellMap({
 
   const floating = support !== false;
   const cardClass = floating
-    ? "absolute right-3 bottom-8 left-3 z-20 flex max-h-[min(16rem,52%)] flex-col rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:max-h-[min(28rem,calc(100%-17rem))] sm:w-96"
-    : "flex max-h-[28rem] flex-col rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line";
+    ? "absolute right-3 bottom-8 left-3 z-20 flex max-h-[min(16rem,52%)] flex-col overflow-y-auto rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line sm:right-auto sm:max-h-[min(28rem,calc(100%-17rem))] sm:w-96"
+    : "flex max-h-[28rem] flex-col overflow-y-auto rounded-2xl bg-white p-4 shadow-lg ring-1 ring-line";
 
   return (
     <MapFrame

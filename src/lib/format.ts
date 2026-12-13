@@ -10,11 +10,11 @@ const dateFormat = new Intl.DateTimeFormat("nb-NO", {
 });
 
 export function formatNumber(value: number): string {
-  return numberFormat.format(value);
+  return norwegianNumber(numberFormat.format(value));
 }
 
 export function formatPercent(value: number): string {
-  return percentFormat.format(value);
+  return norwegianNumber(percentFormat.format(value));
 }
 
 const wholePercentFormat = new Intl.NumberFormat("nb-NO", {
@@ -24,7 +24,7 @@ const wholePercentFormat = new Intl.NumberFormat("nb-NO", {
 
 /** Andel uten desimal, som «53 %». */
 export function formatWholePercent(value: number): string {
-  return wholePercentFormat.format(value);
+  return norwegianNumber(wholePercentFormat.format(value));
 }
 
 const volumeFormat = new Intl.NumberFormat("nb-NO", {
@@ -39,7 +39,20 @@ const shortDateFormat = new Intl.DateTimeFormat("nb-NO", {
 });
 
 export function formatVolume(value: number): string {
-  return volumeFormat.format(value);
+  return norwegianNumber(volumeFormat.format(value));
+}
+
+/**
+ * Sørger for norsk desimal (komma). Noen motorer faller tilbake til en-US
+ * for nb-NO og gir da «299.6» i stedet for «299,6».
+ */
+export function norwegianNumber(formatted: string): string {
+  // 1,815.9 → 1 815,9
+  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(formatted)) {
+    return formatted.replace(/,/g, "\u00a0").replace(/\./, ",");
+  }
+  // 299.6 → 299,6 (behold evt. % eller annen suffiks)
+  return formatted.replace(/(^-?\d+)\.(\d+)/, "$1,$2");
 }
 
 /** 2025-12-31 blir 31.12.2025. */
