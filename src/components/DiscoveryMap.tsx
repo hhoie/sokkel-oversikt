@@ -24,8 +24,9 @@ import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-se
 import { SEARCH_ZOOM, useSearchFocus } from "../lib/map-focus";
 import { useMapSupport } from "../lib/map-support";
 import { useMapScene } from "../lib/use-map-scene";
+import { guardMap, watchGraphics } from "../lib/map-context";
 import { CategoryLegend } from "./CategoryLegend";
-import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
+import { CalmNotice, errorDetail, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { CopyLink } from "./CopyLink";
 import { MapFrame } from "./MapFrame";
 import { MapSearch } from "./MapSearch";
@@ -155,6 +156,8 @@ export function DiscoveryMap({
   dataReadyRef.current = dataReady;
   const measureRef = useRef(measure);
   const [mapEpoch, setMapEpoch] = useState(0);
+  const [mapGeneration, setMapGeneration] = useState(0);
+  const [mapProblem, setMapProblem] = useState<string | null>(null);
   const { sceneReady, arm, invalidate } = useMapScene();
   const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
@@ -186,7 +189,9 @@ export function DiscoveryMap({
     const container = containerRef.current;
     if (!container) return;
 
+    fittedArea.current = null;
     let removeMap = () => {};
+    let unwatch = () => {};
     try {
       const map = new MapLibreMap({
         container,
@@ -199,12 +204,11 @@ export function DiscoveryMap({
         touchPitch: false,
       });
       removeMap = () => {
+        removeMap = () => {};
         map.remove();
         mapRef.current = null;
       };
-      map.on("error", (event) => {
-        console.error(event.error);
-      });
+      unwatch = watchGraphics(map, (error) => setMapProblem(errorDetail(error)));
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
       mapRef.current = map;
 
@@ -333,32 +337,37 @@ export function DiscoveryMap({
         setMapEpoch((epoch) => epoch + 1);
       });
     } catch (error) {
+      unwatch();
       removeMap();
-      throw error;
+      console.error(error);
+      setMapProblem(errorDetail(error));
     }
 
     return () => {
+      unwatch();
       invalidate();
       removeMap();
     };
-  }, [arm, invalidate, support]);
+  }, [arm, invalidate, mapGeneration, support]);
 
   useEffect(() => {
     if (!dataReady) return;
     const map = mapRef.current;
     const source = map?.getSource("discoveries") as GeoJSONSource | undefined;
     if (!map || !source) return;
-    if (markedId.current) {
-      map.setFeatureState({ source: "discoveries", id: markedId.current }, { selected: false });
-      markedId.current = null;
-    }
-    source.setData(toCollection(rows, measure));
-    const marked = rows.find((row) => row.id === selectedId);
-    if (marked && marked.lng != null && marked.lat != null && measureOf(marked, measure) > 0) {
-      map.setFeatureState({ source: "discoveries", id: marked.id }, { selected: true });
-      markedId.current = marked.id;
-    }
-    arm(map, "discoveries");
+    guardMap(() => {
+      if (markedId.current) {
+        map.setFeatureState({ source: "discoveries", id: markedId.current }, { selected: false });
+        markedId.current = null;
+      }
+      source.setData(toCollection(rows, measure));
+      const marked = rows.find((row) => row.id === selectedId);
+      if (marked && marked.lng != null && marked.lat != null && measureOf(marked, measure) > 0) {
+        map.setFeatureState({ source: "discoveries", id: marked.id }, { selected: true });
+        markedId.current = marked.id;
+      }
+      arm(map, "discoveries");
+    }, (error) => setMapProblem(errorDetail(error)));
   }, [arm, dataReady, mapEpoch, measure, rows, selectedId]);
 
   useEffect(() => {
@@ -368,23 +377,29 @@ export function DiscoveryMap({
       (row) => row.lng != null && row.lat != null && measureOf(row, measure) > 0,
     );
     if (points.length === 0) return;
-    const bounds = new LngLatBounds();
-    for (const row of points) {
-      if (row.lng == null || row.lat == null) continue;
-      bounds.extend([row.lng, row.lat]);
-    }
-    fittedArea.current = area;
-    map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: sceneReady ? 700 : 0 });
+    guardMap(() => {
+      const bounds = new LngLatBounds();
+      for (const row of points) {
+        if (row.lng == null || row.lat == null) continue;
+        bounds.extend([row.lng, row.lat]);
+      }
+      fittedArea.current = area;
+      map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: sceneReady ? 700 : 0 });
+    }, (error) => setMapProblem(errorDetail(error)));
   }, [area, focus, mapEpoch, measure, rows, sceneReady]);
 
   useEffect(() => {
     if (sceneReady || !dataReady || !focus || mapEpoch === 0) return;
-    if (focus.lng == null || focus.lat == null) return;
+    const lng = focus.lng;
+    const lat = focus.lat;
+    if (lng == null || lat == null) return;
     const map = mapRef.current;
     if (!map) return;
-    fittedArea.current = area;
-    map.jumpTo({ center: [focus.lng, focus.lat], zoom: SEARCH_ZOOM });
-    onFocusHandledRef.current();
+    guardMap(() => {
+      fittedArea.current = area;
+      map.jumpTo({ center: [lng, lat], zoom: SEARCH_ZOOM });
+      onFocusHandledRef.current();
+    }, (error) => setMapProblem(errorDetail(error)));
   }, [area, dataReady, focus, mapEpoch, sceneReady]);
 
   const floating = support !== false;
@@ -393,6 +408,11 @@ export function DiscoveryMap({
     <MapFrame
       unavailable={support === false}
       loading={support !== false && !sceneReady}
+      mapProblem={mapProblem}
+      onReloadMap={() => {
+        setMapProblem(null);
+        setMapGeneration((generation) => generation + 1);
+      }}
       canvas={
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />

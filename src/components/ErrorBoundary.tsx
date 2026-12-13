@@ -3,12 +3,24 @@ import { Component, Fragment, type ErrorInfo, type ReactNode } from "react";
 export const MAP_UNAVAILABLE =
   "Kartet kan ikke vises i denne nettleseren. Tallene og grafene virker som vanlig.";
 
+/** Kort tekst til skjermen, slik at en mobil kan vise feilen uten konsollen. */
+export function errorDetail(error: unknown): string {
+  if (error instanceof Error) {
+    const message = error.message.trim();
+    return message ? `${error.name}: ${message}` : error.name;
+  }
+  if (typeof error === "string" && error.trim()) return error.trim();
+  return "Ukjent feil";
+}
+
 export function CalmNotice({
   message,
+  detail,
   onRetry,
   role = "alert",
 }: {
   message: string;
+  detail?: string;
   onRetry?: () => void;
   role?: "alert" | "status";
 }) {
@@ -24,6 +36,7 @@ export function CalmNotice({
           Prøv igjen
         </button>
       )}
+      {detail && <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-muted">Detaljer: {detail}</p>}
     </div>
   );
 }
@@ -47,7 +60,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(error, info.componentStack);
+    console.error(error);
+    console.error(info.componentStack);
   }
 
   reset = () => {
@@ -56,7 +70,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   render() {
     if (this.state.error) {
-      const notice = <CalmNotice message={this.props.message} onRetry={this.reset} />;
+      const notice = (
+        <CalmNotice message={this.props.message} detail={errorDetail(this.state.error)} onRetry={this.reset} />
+      );
       if (!this.props.className) return notice;
       return <div className={this.props.className}>{notice}</div>;
     }

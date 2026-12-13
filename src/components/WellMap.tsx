@@ -31,10 +31,11 @@ import { type MapFocus, type MapSearchHit, type SearchItem } from "../lib/map-se
 import { SEARCH_ZOOM, useSearchFocus } from "../lib/map-focus";
 import { RESULT_GROUPS, resultLabel, resultOf } from "../lib/results";
 import { trackLabel, type Well } from "../lib/wells";
+import { guardMap, watchGraphics } from "../lib/map-context";
 import { useMapSupport } from "../lib/map-support";
 import { useMapScene } from "../lib/use-map-scene";
 import { CategoryLegend } from "./CategoryLegend";
-import { CalmNotice, MAP_UNAVAILABLE } from "./ErrorBoundary";
+import { CalmNotice, errorDetail, MAP_UNAVAILABLE } from "./ErrorBoundary";
 import { CopyLink } from "./CopyLink";
 import { MapFrame } from "./MapFrame";
 import { MapSearch } from "./MapSearch";
@@ -164,6 +165,8 @@ export function WellMap({
   const dataReadyRef = useRef(dataReady);
   dataReadyRef.current = dataReady;
   const [styleReady, setStyleReady] = useState(false);
+  const [mapGeneration, setMapGeneration] = useState(0);
+  const [mapProblem, setMapProblem] = useState<string | null>(null);
   const { sceneReady, arm, invalidate } = useMapScene();
   const support = useMapSupport();
   const fittedArea = useRef<string | null>(null);
@@ -202,7 +205,10 @@ export function WellMap({
     const container = containerRef.current;
     if (!container) return;
 
+    fittedArea.current = null;
+    setStyleReady(false);
     let removeMap = () => {};
+    let unwatch = () => {};
     try {
       const map = new Map({
         container,
@@ -215,12 +221,11 @@ export function WellMap({
         touchPitch: false,
       });
       removeMap = () => {
+        removeMap = () => {};
         map.remove();
         mapRef.current = null;
       };
-      map.on("error", (event) => {
-        console.error(event.error);
-      });
+      unwatch = watchGraphics(map, (error) => setMapProblem(errorDetail(error)));
       map.addControl(new NavigationControl({ showCompass: false }), "top-right");
       mapRef.current = map;
 
@@ -332,32 +337,37 @@ export function WellMap({
         setStyleReady(true);
       });
     } catch (error) {
+      unwatch();
       removeMap();
-      throw error;
+      console.error(error);
+      setMapProblem(errorDetail(error));
     }
 
     return () => {
+      unwatch();
       invalidate();
       removeMap();
     };
-  }, [arm, invalidate, support]);
+  }, [arm, invalidate, mapGeneration, support]);
 
   useEffect(() => {
     if (!dataReady) return;
     const map = mapRef.current;
     const source = map?.getSource("wells") as GeoJSONSource | undefined;
     if (!map || !source) return;
-    if (markedId.current) {
-      map.setFeatureState({ source: "wells", id: markedId.current }, { selected: false });
-      markedId.current = null;
-    }
-    source.setData(toCollection(wells));
-    const marked = wells.find((well) => well.name === selectedId);
-    if (marked && marked.lng != null && marked.lat != null) {
-      map.setFeatureState({ source: "wells", id: marked.name }, { selected: true });
-      markedId.current = marked.name;
-    }
-    arm(map, "wells");
+    guardMap(() => {
+      if (markedId.current) {
+        map.setFeatureState({ source: "wells", id: markedId.current }, { selected: false });
+        markedId.current = null;
+      }
+      source.setData(toCollection(wells));
+      const marked = wells.find((well) => well.name === selectedId);
+      if (marked && marked.lng != null && marked.lat != null) {
+        map.setFeatureState({ source: "wells", id: marked.name }, { selected: true });
+        markedId.current = marked.name;
+      }
+      arm(map, "wells");
+    }, (error) => setMapProblem(errorDetail(error)));
   }, [arm, dataReady, selectedId, styleReady, wells]);
 
   useEffect(() => {
@@ -365,23 +375,29 @@ export function WellMap({
     if (focus || !map || !styleReady || fittedArea.current === area) return;
     const points = wells.filter((well) => well.lng != null && well.lat != null);
     if (points.length === 0) return;
-    const bounds = new LngLatBounds();
-    for (const well of points) {
-      if (well.lng == null || well.lat == null) continue;
-      bounds.extend([well.lng, well.lat]);
-    }
-    fittedArea.current = area;
-    map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: sceneReady ? 700 : 0 });
+    guardMap(() => {
+      const bounds = new LngLatBounds();
+      for (const well of points) {
+        if (well.lng == null || well.lat == null) continue;
+        bounds.extend([well.lng, well.lat]);
+      }
+      fittedArea.current = area;
+      map.fitBounds(bounds, { padding: 48, maxZoom: 6.2, duration: sceneReady ? 700 : 0 });
+    }, (error) => setMapProblem(errorDetail(error)));
   }, [area, focus, sceneReady, styleReady, wells]);
 
   useEffect(() => {
     if (sceneReady || !dataReady || !focus || !styleReady) return;
-    if (focus.lng == null || focus.lat == null) return;
+    const lng = focus.lng;
+    const lat = focus.lat;
+    if (lng == null || lat == null) return;
     const map = mapRef.current;
     if (!map) return;
-    fittedArea.current = area;
-    map.jumpTo({ center: [focus.lng, focus.lat], zoom: SEARCH_ZOOM });
-    onFocusHandledRef.current();
+    guardMap(() => {
+      fittedArea.current = area;
+      map.jumpTo({ center: [lng, lat], zoom: SEARCH_ZOOM });
+      onFocusHandledRef.current();
+    }, (error) => setMapProblem(errorDetail(error)));
   }, [area, dataReady, focus, sceneReady, styleReady]);
 
   const floating = support !== false;
@@ -393,6 +409,11 @@ export function WellMap({
     <MapFrame
       unavailable={support === false}
       loading={support !== false && !sceneReady}
+      mapProblem={mapProblem}
+      onReloadMap={() => {
+        setMapProblem(null);
+        setMapGeneration((generation) => generation + 1);
+      }}
       canvas={
         support === false ? (
           <CalmNotice message={MAP_UNAVAILABLE} role="status" />

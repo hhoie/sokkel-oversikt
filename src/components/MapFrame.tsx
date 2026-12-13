@@ -8,6 +8,8 @@ export function MapFrame({
   search,
   legend,
   card,
+  mapProblem,
+  onReloadMap,
 }: {
   unavailable: boolean;
   /** Dekker kartet til både bakgrunn og data er tegnet. */
@@ -16,6 +18,9 @@ export function MapFrame({
   search: ReactNode;
   legend: ReactNode;
   card: ReactNode;
+  /** Satt når WebGL-konteksten er borte. Vises på kartet, ikke i stedet for fanen. */
+  mapProblem?: string | null;
+  onReloadMap?: () => void;
 }) {
   if (unavailable) {
     return (
@@ -41,6 +46,21 @@ export function MapFrame({
       </div>
       {card}
       {loading && <MapLoading />}
+      {mapProblem && onReloadMap && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-white px-4 text-center" role="alert">
+          <div>
+            <p className="mx-auto max-w-xs text-sm leading-relaxed text-ink">Grafikken i kartet sluttet å virke.</p>
+            <button
+              type="button"
+              className="mt-4 rounded-full bg-fjord px-4 py-1.5 text-sm font-medium text-white hover:bg-fjord/90"
+              onClick={onReloadMap}
+            >
+              Last kartet på nytt
+            </button>
+            <p className="mx-auto mt-3 max-w-xs text-xs leading-relaxed text-muted">Detaljer: {mapProblem}</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

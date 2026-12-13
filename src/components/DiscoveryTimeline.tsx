@@ -8,10 +8,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { logDomain } from "../lib/chart-domain";
 import { knownName } from "../lib/discovery-name";
 import { hcColor, measureOf, measureUnit, type SizeMeasure } from "../lib/discoveries";
 import { formatVolume } from "../lib/format";
 import {
+  laneShouldAdjust,
   placeLabels,
   type CircleMark,
   type LabelSpot,
@@ -54,7 +56,7 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
     () =>
       rows.flatMap((row) => {
         const value = measureOf(row, measure);
-        if (value <= 0) return [];
+        if (!(value > 0)) return [];
         return [
           {
             id: row.id,
@@ -77,6 +79,8 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
   const placeQueued = useRef(false);
   const topLaneRef = useRef(0);
   const widthRef = useRef(0);
+  const laneMoves = useRef(0);
+  const layoutKey = useRef("");
   const [placed, setPlaced] = useState<PlacedLabel[]>([]);
   const [topLane, setTopLane] = useState(0);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -91,10 +95,7 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
   }, []);
 
   const unit = measureUnit(measure);
-  const measures = points.map((point) => point.measure);
-  const min = Math.min(...measures);
-  const max = Math.max(...measures);
-  const yDomain: [number, number] = [Math.max(min / 2, 0.05), max * 1.7];
+  const yDomain = logDomain(points.map((point) => point.measure));
   const parked =
     hoverId && !placed.some((label) => label.id === hoverId) ? spots.current.get(hoverId) ?? null : null;
 
@@ -104,29 +105,42 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
     queueMicrotask(() => {
       placeQueued.current = false;
       const box = chartRef.current;
-      if (!box || circles.current.size === 0) return;
-      const keep = new Set(points.map((point) => point.id));
-      const labeled = new Set(points.filter((point) => point.showLabel).map((point) => point.id));
-      for (const id of circles.current.keys()) {
-        if (!keep.has(id)) circles.current.delete(id);
+      if (!box) return;
+      try {
+        // Bredden kan vippe når scrollbar dukker opp på mobil. Den skal ikke nullstille
+        // høydejusteringene, ellers kan setTopLane gå i loop til fanen krasjer.
+        const key = points.map((point) => point.id).join("\0");
+        if (layoutKey.current !== key) {
+          layoutKey.current = key;
+          laneMoves.current = 0;
+        }
+        if (circles.current.size === 0) return;
+        const keep = new Set(points.map((point) => point.id));
+        const labeled = new Set(points.filter((point) => point.showLabel).map((point) => point.id));
+        for (const id of circles.current.keys()) {
+          if (!keep.has(id)) circles.current.delete(id);
+        }
+        for (const id of spots.current.keys()) {
+          if (!labeled.has(id)) spots.current.delete(id);
+        }
+        const plot = plotBox(box);
+        const frame: PlotBox = { left: plot.left, top: 2, right: box.clientWidth - 4, bottom: plot.bottom };
+        const next = placeLabels(
+          [...spots.current.values()].map((spot) => ({ ...spot, width: labelWidth(spot.label) })),
+          plot,
+          [...circles.current.values()],
+          frame,
+        );
+        if (laneShouldAdjust(topLaneRef.current, next.topLane, laneMoves.current)) {
+          laneMoves.current += 1;
+          topLaneRef.current = next.topLane;
+          setTopLane(next.topLane);
+          return;
+        }
+        setPlaced((current) => (sameLabels(current, next.labels) ? current : next.labels));
+      } catch (error) {
+        console.error(error);
       }
-      for (const id of spots.current.keys()) {
-        if (!labeled.has(id)) spots.current.delete(id);
-      }
-      const plot = plotBox(box);
-      const frame: PlotBox = { left: plot.left, top: 2, right: box.clientWidth - 4, bottom: plot.bottom };
-      const next = placeLabels(
-        [...spots.current.values()].map((spot) => ({ ...spot, width: labelWidth(spot.label) })),
-        plot,
-        [...circles.current.values()],
-        frame,
-      );
-      if (Math.abs(next.topLane - topLaneRef.current) > 4) {
-        topLaneRef.current = next.topLane;
-        setTopLane(next.topLane);
-        return;
-      }
-      setPlaced((current) => (sameLabels(current, next.labels) ? current : next.labels));
     });
   }, [points]);
 
@@ -144,6 +158,19 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
     observer.observe(box);
     return () => observer.disconnect();
   }, [placeNow]);
+
+  useLayoutEffect(() => {
+    if (points.length > 0) return;
+    circles.current.clear();
+    spots.current.clear();
+    layoutKey.current = "";
+    laneMoves.current = 0;
+    if (topLaneRef.current !== 0) {
+      topLaneRef.current = 0;
+      setTopLane(0);
+    }
+    setPlaced((current) => (current.length === 0 ? current : []));
+  }, [points]);
 
   return (
     <article id="tidslinje" className="scroll-mt-6 rounded-2xl border border-line bg-white p-4">
@@ -191,6 +218,8 @@ export const DiscoveryTimeline = memo(function DiscoveryTimeline({ rows, measure
               />
               <Scatter
                 data={points}
+                // Animasjon flytter sirklene hvert bilde og plasserer etikettene på nytt.
+                isAnimationActive={false}
                 shape={(props) => (
                   <Bubble
                     {...props}
@@ -362,17 +391,32 @@ function plotBox(container: HTMLElement): PlotBox {
   };
 }
 
+let textProbe: CanvasRenderingContext2D | null | undefined;
+
 function labelWidth(label: string): number {
-  const probe = measure();
-  if (!probe) return label.length * 6.6 + 4;
-  probe.font = "600 11px ui-sans-serif, system-ui, sans-serif";
-  return Math.ceil(probe.measureText(label).width) + 2;
+  const fallback = label.length * 6.6 + 4;
+  const probe = textMeasure();
+  if (!probe) return fallback;
+  try {
+    probe.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+    const width = probe.measureText(label).width;
+    if (!Number.isFinite(width) || width <= 0) return fallback;
+    return Math.ceil(width) + 2;
+  } catch (error) {
+    console.error(error);
+    textProbe = null;
+    return fallback;
+  }
 }
 
-function measure(): CanvasRenderingContext2D | null {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  return canvas.getContext("2d");
+function textMeasure(): CanvasRenderingContext2D | null {
+  if (textProbe !== undefined) return textProbe;
+  if (typeof document === "undefined") {
+    textProbe = null;
+    return null;
+  }
+  textProbe = document.createElement("canvas").getContext("2d");
+  return textProbe;
 }
 
 function sameLabels(current: PlacedLabel[], next: PlacedLabel[]): boolean {

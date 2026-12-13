@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { knownName } from "./discovery-name.ts";
-import { placeLabels, type CircleMark, type LabelSpot, type PlacedLabel, type PlotBox } from "./timeline-labels.ts";
+import { logDomain } from "./chart-domain.ts";
+import {
+  laneShouldAdjust,
+  LANE_ADJUST_LIMIT,
+  placeLabels,
+  settleChartLane,
+  type CircleMark,
+  type LabelSpot,
+  type PlacedLabel,
+  type PlotBox,
+} from "./timeline-labels.ts";
 
 /**
  * De ti største, med funnår. Avstander og radier følger grafen:
@@ -505,6 +515,119 @@ function crosses(
 function cross(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
+
+test("tomt utvalg, ett punkt og ugyldige tall kaster ikke", () => {
+  const plot: PlotBox = { left: 40, top: 40, right: 320, bottom: 320 };
+  assert.deepEqual(placeLabels([], plot), { labels: [], topLane: 0 });
+
+  const one: LabelSpot = { id: "A", cx: 120, cy: 180, radius: 8, label: "Alene", width: 40 };
+  const single = placeLabels([one], plot);
+  assert.equal(single.labels.length, 1);
+  assert.ok((single.labels[0]?.leader.length ?? 0) >= 2);
+  assert.ok(Number.isFinite(single.topLane));
+
+  const broken: LabelSpot = { id: "x", cx: Number.NaN, cy: 10, radius: 4, label: "X", width: 20 };
+  assert.deepEqual(placeLabels([broken], plot).labels, []);
+  assert.deepEqual(placeLabels([one], { ...plot, left: Number.NaN }).labels, []);
+
+  const huge: LabelSpot = { id: "h", cx: 0, cy: 0, radius: 900_000, label: "H", width: 20 };
+  const oversized = placeLabels([huge], plot);
+  assert.ok(Array.isArray(oversized.labels));
+  assert.ok(Number.isFinite(oversized.topLane));
+});
+
+test("sikkerhetsgrensen stopper plasseringen uten å kaste, og neste kall starter på nytt", () => {
+  const plot: PlotBox = { left: 52, top: 40, right: 360, bottom: 340 };
+  const frame: PlotBox = { left: 8, top: 2, right: 370, bottom: 340 };
+  const spots: LabelSpot[] = Array.from({ length: 12 }, (_, index) => ({
+    id: `s${index}`,
+    cx: 80 + index * 6,
+    cy: 220,
+    radius: 12,
+    label: `Navn ${index}`,
+    width: 52,
+  }));
+  const started = performance.now();
+  const placed = placeLabels(spots, plot, spots, frame);
+  assert.ok(performance.now() - started < 50, "plasseringen brukte mer enn 50 ms");
+  assert.ok(Number.isFinite(placed.topLane) && placed.topLane >= 0);
+  for (const label of placed.labels) {
+    assert.ok(label.leader.length >= 2);
+    for (const point of label.leader) {
+      assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
+    }
+  }
+  const again = placeLabels(spots, plot, spots, frame);
+  assert.deepEqual(
+    again.labels.map((label) => label.id),
+    placed.labels.map((label) => label.id),
+  );
+});
+
+test("høyden justeres bare et fast antall ganger", () => {
+  assert.equal(laneShouldAdjust(0, 20, 0), true);
+  assert.equal(laneShouldAdjust(20, 22, 0), false);
+  assert.equal(laneShouldAdjust(20, 80, LANE_ADJUST_LIMIT), false);
+  assert.equal(laneShouldAdjust(20, Number.NaN, 0), false);
+  let calls = 0;
+  const settled = settleChartLane((plotTop) => {
+    calls += 1;
+    return { labels: [], topLane: plotTop + 40 };
+  }, 28);
+  assert.equal(settled.moves, LANE_ADJUST_LIMIT);
+  assert.equal(calls, LANE_ADJUST_LIMIT + 1);
+  assert.equal(settled.topLane, 28 + 40 * (LANE_ADJUST_LIMIT + 1));
+});
+
+test("Funnår og størrelse tåler filterbytter og vippende bredde uten å gå i loop", () => {
+  const file = JSON.parse(readFileSync(new URL("../../public/data/discoveries.json", import.meta.url), "utf8")) as {
+    sizes: { id: string; name: string; year: number; area: string; oil: number; gas: number; oe: number }[];
+  };
+  const products = ["oil", "gas", "oe"] as const;
+  const areas = ["alle", "NORTH SEA", "NORWEGIAN SEA", "BARENTS SEA"] as const;
+  const years = file.sizes.map((row) => row.year);
+  const yearMin = Math.min(...years);
+  const yearMax = Math.max(...years);
+  const spans: [number, number][] = [
+    [yearMin, yearMax],
+    [yearMin, yearMin + 10],
+    [1990, 2000],
+    [2010, yearMax],
+    [2000, 2000],
+  ];
+  const widths = [360, 390, 375];
+  let runs = 0;
+  for (let round = 0; round < 3; round += 1) {
+    for (const product of products) {
+      for (const area of areas) {
+        for (const [from, to] of spans) {
+          const ranked = file.sizes.filter((row) => {
+            if (row[product] <= 0) return false;
+            if (row.year < from || row.year > to) return false;
+            return area === "alle" || row.area === area;
+          });
+          const domain = logDomain(ranked.map((row) => row[product]));
+          assert.ok(domain[1] > domain[0] && domain[0] > 0);
+          const width = widths[(runs + round) % widths.length] ?? 390;
+          const settled = settleChartLane((plotTop) => {
+            const run = timeChart(ranked, product, width, plotTop);
+            return { labels: run.labels, topLane: run.topLane };
+          }, 28);
+          assert.ok(settled.moves <= LANE_ADJUST_LIMIT, `${product} ${area} ${from}-${to}: ${settled.moves} justeringer`);
+          assert.ok(Number.isFinite(settled.topLane) && settled.topLane >= 0);
+          for (const label of settled.labels) {
+            assert.ok(label.leader.length >= 2);
+            for (const point of label.leader) {
+              assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
+            }
+          }
+          runs += 1;
+        }
+      }
+    }
+  }
+  assert.ok(runs >= 100, `bare ${runs} filterkombinasjoner`);
+});
 
 function distance(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
   const dx = x2 - x1;

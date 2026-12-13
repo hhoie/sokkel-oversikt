@@ -51,6 +51,38 @@ const RUN = 36;
 
 /** Tak på kolonneforsøk i ett kall. Blir det brukt opp, vises bare etikettene som alt er plassert. */
 const ATTEMPT_LIMIT = 800;
+/** Hvor mange ganger grafhøyden får flyttes for samme utvalg. Deretter beholdes det som er plassert. */
+export const LANE_ADJUST_LIMIT = 3;
+/** Største rutenett. Større enn dette tegnes uten kollisjonssjekk, i stedet for å gå tom for minne. */
+const MAX_CELLS = 1_500_000;
+
+export function laneShouldAdjust(current: number, next: number, moves: number): boolean {
+  return (
+    Number.isFinite(current) &&
+    Number.isFinite(next) &&
+    Math.abs(next - current) > 4 &&
+    moves < LANE_ADJUST_LIMIT
+  );
+}
+
+/**
+ * Samme høydejustering som «Funnår og størrelse»: plasser, flytt toppmargen, plasser igjen.
+ * Stopper etter LANE_ADJUST_LIMIT, så et vippende layout ikke kan gå i loop.
+ */
+export function settleChartLane(
+  placeAt: (plotTop: number) => Placement,
+  startTop = 28,
+): Placement & { moves: number } {
+  let top = Number.isFinite(startTop) ? startTop : 28;
+  let moves = 0;
+  let last = placeAt(top);
+  while (laneShouldAdjust(top, last.topLane, moves)) {
+    moves += 1;
+    top = last.topLane;
+    last = placeAt(top);
+  }
+  return { ...last, moves };
+}
 let attemptsLeft = ATTEMPT_LIMIT;
 
 function spendAttempt(): boolean {
@@ -70,16 +102,37 @@ export function placeLabels(
   circles: readonly CircleMark[] = spots,
   frame: PlotBox = plot,
 ): Placement {
+  if (!finitePlot(plot) || !finitePlot(frame)) return { labels: [], topLane: 0 };
+  const safeSpots = spots.filter(usableSpot);
+  const safeCircles = circles.filter(usableCircle);
   const previousOccupancy = occupancy;
   const previousAttempts = attemptsLeft;
-  occupancy = buildOccupancy(circles);
+  occupancy = buildOccupancy(safeCircles);
   attemptsLeft = ATTEMPT_LIMIT;
   try {
-    return arrangeLabels(spots, plot, circles, frame);
+    return arrangeLabels(safeSpots, plot, safeCircles, frame);
   } finally {
     occupancy = previousOccupancy;
     attemptsLeft = previousAttempts;
   }
+}
+
+function finitePlot(box: PlotBox): boolean {
+  return [box.left, box.top, box.right, box.bottom].every((value) => Number.isFinite(value));
+}
+
+function usableCircle(circle: CircleMark): boolean {
+  return (
+    Number.isFinite(circle.cx) &&
+    Number.isFinite(circle.cy) &&
+    Number.isFinite(circle.radius) &&
+    circle.radius >= 0 &&
+    circle.radius < 1_000_000
+  );
+}
+
+function usableSpot(spot: LabelSpot): boolean {
+  return usableCircle(spot) && typeof spot.label === "string" && Number.isFinite(spot.width) && spot.width >= 0 && spot.width < 10_000;
 }
 
 function arrangeLabels(
@@ -114,10 +167,11 @@ function arrangeLabels(
 
 /** Piksler fra øverste etikett over plottet ned til plottet. */
 function laneUsed(labels: PlacedLabel[], plot: PlotBox, fallback: number): number {
-  const above = labels.filter((label) => label.y + LABEL_HEIGHT <= plot.top + 1);
+  const above = labels.filter((label) => Number.isFinite(label.y) && label.y + LABEL_HEIGHT <= plot.top + 1);
   if (above.length === 0) return fallback;
   const top = Math.min(...above.map((label) => label.y));
-  return Math.max(0, Math.ceil(plot.top - top));
+  const lane = Math.max(0, Math.ceil(plot.top - top));
+  return Number.isFinite(lane) ? lane : fallback;
 }
 
 function placeColumn(
@@ -456,12 +510,28 @@ interface Occupancy {
 /** Piksler som ligger i en sirkel. Streksjekken leser raden i stedet for å måle hver sirkel. */
 let occupancy: Occupancy | null = null;
 
+function blankOccupancy(): Occupancy {
+  return {
+    minX: 0,
+    minY: 0,
+    cols: 1,
+    rows: 1,
+    owners: new Uint16Array(1),
+    shared: new Uint8Array(1),
+    ids: [],
+    nextX: new Int32Array([1]),
+    nextY: new Int32Array([1]),
+  };
+}
+
 function buildOccupancy(circles: readonly CircleMark[]): Occupancy {
+  const usable = circles.filter(usableCircle);
+  if (usable.length === 0) return blankOccupancy();
   let minX = 0;
   let minY = 0;
   let maxX = 0;
   let maxY = 0;
-  for (const circle of circles) {
+  for (const circle of usable) {
     const pad = circle.radius + 2;
     minX = Math.min(minX, circle.cx - pad);
     minY = Math.min(minY, circle.cy - pad);
@@ -472,10 +542,24 @@ function buildOccupancy(circles: readonly CircleMark[]): Occupancy {
   minY = Math.floor(minY);
   const cols = Math.max(1, Math.ceil(maxX) - minX + 1);
   const rows = Math.max(1, Math.ceil(maxY) - minY + 1);
-  const owners = new Uint16Array(cols * rows);
-  const shared = new Uint8Array(cols * rows);
-  const ids = circles.map((circle) => circle.id);
-  circles.forEach((circle, circleIndex) => {
+  if (!Number.isFinite(cols) || !Number.isFinite(rows) || cols < 1 || rows < 1 || cols * rows > MAX_CELLS) {
+    return blankOccupancy();
+  }
+  let owners: Uint16Array;
+  let shared: Uint8Array;
+  let nextX: Int32Array;
+  let nextY: Int32Array;
+  try {
+    owners = new Uint16Array(cols * rows);
+    shared = new Uint8Array(cols * rows);
+    nextX = new Int32Array(cols * rows);
+    nextY = new Int32Array(cols * rows);
+  } catch (error) {
+    console.error(error);
+    return blankOccupancy();
+  }
+  const ids = usable.map((circle) => circle.id);
+  usable.forEach((circle, circleIndex) => {
     const limit = circle.radius + 1;
     const limit2 = limit * limit;
     const id = circleIndex + 1;
@@ -497,8 +581,6 @@ function buildOccupancy(circles: readonly CircleMark[]): Occupancy {
       }
     }
   });
-  const nextX = new Int32Array(cols * rows);
-  const nextY = new Int32Array(cols * rows);
   for (let y = 0; y < rows; y += 1) {
     let next = cols;
     const row = y * cols;
