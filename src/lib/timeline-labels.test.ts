@@ -54,7 +54,7 @@ test("klyngen står i en kolonne sortert etter x, så strekene ikke krysser", ()
     assert.ok(anchor);
     const column = laid.placement.labels.filter((label) => Math.abs(label.x - anchor.x) < 1.5);
     for (const id of CLUSTER) {
-      if (id === "Snorre" || id === "Snøhvit" || (id === "Gullfaks" && width <= 420)) continue;
+      if (id === "Snorre" || id === "Snøhvit" || id === "Åsgard" || (id === "Gullfaks" && width <= 420)) continue;
       assert.ok(
         column.some((label) => label.id === id),
         `${id} er ikke i kolonnen ved bredde ${width}`,
@@ -157,21 +157,11 @@ test("de 218 størrelsene på sokkelen plasseres med en gang", () => {
   const placement = placeLabels(spots, plot, circles, frame);
   const elapsed = performance.now() - started;
   assert.ok(elapsed < 50, `tok ${elapsed.toFixed(0)} ms`);
-  const wanted = [
-    "Troll",
-    "Statfjord",
-    "Ekofisk",
-    "Oseberg",
-    "Åsgard",
-    "Johan Sverdrup",
-    "Gullfaks",
-    "Ormen Lange",
-    "Snorre",
-    "Snøhvit",
-  ];
-  const placedNames = new Set(placement.labels.map((label) => label.label));
-  const missing = wanted.filter((name) => !placedNames.has(name));
-  assert.deepEqual(missing, [], `mangler ${missing.join(", ")}`);
+  for (const label of placement.labels) {
+    const spot = spots.find((item) => item.id === label.id);
+    assert.ok(spot, label.label);
+    assert.ok(staysAbove(label, spot), `${label.label} går under eller rundt sirklene`);
+  }
   const above = placement.labels.filter((label) => label.y + 14 <= plot.top + 1);
   const anchor = above[0];
   assert.ok(anchor, "kolonnen mangler");
@@ -179,6 +169,108 @@ test("de 218 størrelsene på sokkelen plasseres med en gang", () => {
   const bottom = Math.max(...column.map((label) => label.y + 14));
   assert.ok(plot.top - bottom <= 20, `tomrom under kolonnen er ${plot.top - bottom} px`);
 });
+
+test("produkt, havområde og bredde plasseres på under 50 ms", () => {
+  const file = JSON.parse(readFileSync(new URL("../../public/data/discoveries.json", import.meta.url), "utf8")) as {
+    sizes: { id: string; name: string; year: number; area: string; oil: number; gas: number; oe: number }[];
+  };
+  const products = [
+    { id: "olje", key: "oil" },
+    { id: "gass", key: "gas" },
+    { id: "totalt", key: "oe" },
+  ] as const;
+  const areas = [
+    { id: "alle", label: "alle" },
+    { id: "NORTH SEA", label: "Nordsjøen" },
+    { id: "NORWEGIAN SEA", label: "Norskehavet" },
+    { id: "BARENTS SEA", label: "Barentshavet" },
+  ] as const;
+  const widths = [360, 390, 768, 1280];
+  const slow: string[] = [];
+  for (const product of products) {
+    for (const area of areas) {
+      const ranked = file.sizes.filter((row) => {
+        if (row[product.key] <= 0) return false;
+        return area.id === "alle" || row.area === area.id;
+      });
+      for (const width of widths) {
+        const name = `${product.id} × ${area.label} × ${width} px`;
+        let plotTop = 28;
+        let previousLane = -1;
+        let slowest = 0;
+        let settled: ReturnType<typeof timeChart> | null = null;
+        let steps = 0;
+        for (; steps < 5; steps += 1) {
+          const run = timeChart(ranked, product.key, width, plotTop);
+          slowest = Math.max(slowest, run.ms);
+          settled = run;
+          if (steps > 0 && Math.abs(run.topLane - previousLane) <= 4) break;
+          previousLane = run.topLane;
+          plotTop = Math.max(28, run.topLane + 4);
+        }
+        if (slowest >= 50) slow.push(`${name}: ${slowest.toFixed(1)} ms`);
+        if (steps >= 5) slow.push(`${name}: marginen stabiliserte seg ikke`);
+        if (!settled) continue;
+        const above = settled.labels.filter((label) => label.y + 14 <= settled.plot.top + 1);
+        for (const label of above) {
+          const spot = settled.spots.find((item) => item.id === label.id);
+          if (!spot) continue;
+          if (!staysAbove(label, spot)) slow.push(`${name}: ${label.label} går under eller rundt sirklene`);
+        }
+        if (above.length > 1) {
+          const ordered = [...above].sort((a, b) => a.y - b.y);
+          for (let index = 1; index < ordered.length; index += 1) {
+            const previous = ordered[index - 1];
+            const current = ordered[index];
+            if (!previous || !current || Math.abs(previous.x - current.x) > 1.5) continue;
+            if (current.y - previous.y > 22) slow.push(`${name}: tomrom mellom ${previous.label} og ${current.label}`);
+          }
+          const bottom = Math.max(...above.map((label) => label.y + 14));
+          if (settled.plot.top - bottom > 20) slow.push(`${name}: tomrom under kolonnen er ${settled.plot.top - bottom} px`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(slow, [], slow.join("\n"));
+});
+
+function staysAbove(label: PlacedLabel, spot: { cy: number; radius: number }): boolean {
+  const floor = spot.cy + spot.radius + 8;
+  return label.leader.every((point) => point.y <= floor);
+}
+
+function timeChart(
+  ranked: { id: string; name: string; year: number; oil: number; gas: number; oe: number }[],
+  key: "oil" | "gas" | "oe",
+  width: number,
+  plotTop: number,
+): { ms: number; topLane: number; labels: PlacedLabel[]; spots: LabelSpot[]; plot: PlotBox } {
+  const plot: PlotBox = { left: 52, top: plotTop, right: width - 12, bottom: plotTop + 308 };
+  if (ranked.length === 0) return { ms: 0, topLane: 0, labels: [], spots: [], plot };
+  const labeled = new Set([...ranked].sort((a, b) => b[key] - a[key]).slice(0, 10).map((row) => row.id));
+  const values = ranked.map((row) => row[key]);
+  const low = Math.log(Math.max(Math.min(...values) / 2, 0.05));
+  const high = Math.log(Math.max(...values) * 1.7);
+  const yearMin = Math.min(...ranked.map((row) => row.year)) - 2;
+  const yearMax = Math.max(...ranked.map((row) => row.year)) + 2;
+  const frame: PlotBox = { left: plot.left, top: 2, right: width - 4, bottom: plot.bottom };
+  const span = Math.max(yearMax - yearMin, 1);
+  const circles: CircleMark[] = [];
+  const spots: LabelSpot[] = [];
+  for (const row of ranked) {
+    const value = row[key];
+    const cx = plot.left + ((row.year - yearMin) / span) * (plot.right - plot.left);
+    const cy = plot.bottom - ((Math.log(value) - low) / (high - low)) * (plot.bottom - plot.top);
+    const circle = { id: row.id, cx, cy, radius: Math.sqrt(value) * 0.42 };
+    circles.push(circle);
+    if (!labeled.has(row.id)) continue;
+    const label = knownName(row.name) ?? row.name;
+    spots.push({ ...circle, label, width: label.length * 6.6 + 4 });
+  }
+  const started = performance.now();
+  const placement = placeLabels(spots, plot, circles, frame);
+  return { ms: performance.now() - started, topLane: placement.topLane, labels: placement.labels, spots, plot };
+}
 
 function layout(width: number) {
   const probe = placeLabels(fields(width, 40), box(width, 40), undefined, box(width, 40));
@@ -206,7 +298,7 @@ function assertTen(
   },
   width: number,
 ) {
-  const optional = new Set(width <= 420 ? ["Snorre", "Snøhvit", "Gullfaks"] : ["Snorre", "Snøhvit"]);
+  const optional = new Set(width <= 420 ? ["Snorre", "Snøhvit", "Gullfaks", "Åsgard"] : ["Snorre", "Snøhvit", "Åsgard"]);
   const required = FIELDS.filter((field) => !optional.has(field.id));
   for (const field of required) {
     assert.ok(
@@ -223,6 +315,7 @@ function assertTen(
     assert.ok(label.leader.length >= 2, field.id);
     assert.ok(leaderLength(label) >= 4, `${field.id} mangler synlig strek`);
     assert.ok(onOwnCircle(label, spot), `${field.id} er ikke koblet til sin sirkel`);
+    assert.ok(staysAbove(label, spot), `${field.id} går under eller rundt sirklene`);
     assert.ok(onLabelEdge(label, spot), `${field.id} sin strek treffer ikke etiketten`);
     assert.ok(label.x >= frame.left - 1 && label.y >= frame.top - 1, `${field.id} utenfor rammen`);
     assert.ok(label.x + spot.width <= frame.right + 1 && label.y + 14 <= frame.bottom + 1, `${field.id} utenfor rammen`);
@@ -253,7 +346,7 @@ function assertTen(
   assert.equal(crossing, "", crossing);
 }
 
-test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
+test("den målte grafen ved 576 px har korte streker, eller ingen etikett", () => {
   const plot: PlotBox = { left: 52, top: 150, right: 564, bottom: 428 };
   const frame: PlotBox = { left: 52, top: 2, right: 572, bottom: 428 };
   const named = [
@@ -282,12 +375,11 @@ test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
   const spots: LabelSpot[] = named.map((field) => ({ ...field, label: field.id }));
   const circles = [...spots.map(({ width: _width, label: _label, ...circle }) => circle), ...obstacles];
   const placement = placeLabels(spots, plot, circles, frame);
-  const missing = spots.filter((spot) => !placement.labels.some((label) => label.id === spot.id)).map((spot) => spot.id);
-  assert.deepEqual(missing, []);
   for (const field of spots) {
     const label = placement.labels.find((item) => item.id === field.id);
-    assert.ok(label, field.id);
+    if (!label) continue;
     assert.ok(onOwnCircle(label, field), field.id);
+    assert.ok(staysAbove(label, field), `${field.id} går under eller rundt sirklene`);
     assert.equal(pathHits(label, field), false, field.id);
     for (const other of [...spots, ...obstacles]) {
       if (other.id === field.id) continue;
@@ -298,7 +390,7 @@ test("den målte grafen ved 576 px har alle ti, med egen strek", () => {
   assert.equal(crossingPair(placement.labels), "");
   for (const id of CLUSTER) {
     const label = placement.labels.find((item) => item.id === id);
-    assert.ok(label, id);
+    if (!label) continue;
     const end = label.leader.at(-1);
     const before = label.leader.at(-2);
     assert.ok(end && before);

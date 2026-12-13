@@ -49,10 +49,20 @@ const CLUSTER_YEARS = 4.25;
 /** Synlig vannrett strek fra klyngen bort til kolonnen. */
 const RUN = 36;
 
+/** Tak på kolonneforsøk i ett kall. Blir det brukt opp, vises bare etikettene som alt er plassert. */
+const ATTEMPT_LIMIT = 800;
+let attemptsLeft = ATTEMPT_LIMIT;
+
+function spendAttempt(): boolean {
+  if (attemptsLeft <= 0) return false;
+  attemptsLeft -= 1;
+  return true;
+}
+
 /**
  * De ti største får en etikett med strek til sin egen sirkel.
  * En tett klynge får en kolonne rett over grafen, sortert etter x, så strekene ikke krysser.
- * Får en av dem ikke en fri bane, står den likevel i kolonnen med en strek.
+ * Uten en kort strek opp til kolonnen vises ikke etiketten. Den kan ses ved hover.
  */
 export function placeLabels(
   spots: LabelSpot[],
@@ -60,15 +70,15 @@ export function placeLabels(
   circles: readonly CircleMark[] = spots,
   frame: PlotBox = plot,
 ): Placement {
-  const previousGrid = circleGrid;
   const previousOccupancy = occupancy;
-  circleGrid = buildCircleGrid(circles);
+  const previousAttempts = attemptsLeft;
   occupancy = buildOccupancy(circles);
+  attemptsLeft = ATTEMPT_LIMIT;
   try {
     return arrangeLabels(spots, plot, circles, frame);
   } finally {
-    circleGrid = previousGrid;
     occupancy = previousOccupancy;
+    attemptsLeft = previousAttempts;
   }
 }
 
@@ -81,18 +91,13 @@ function arrangeLabels(
   const groups = clusterSpots(spots, circles);
   const packed = groups.filter((group) => group.length >= 3);
   const loose = groups.filter((group) => group.length < 3).flat();
-  const slots = packed.reduce((max, group) => Math.max(max, group.length), 0);
-  const fullLane = slots > 0 ? slots * ROW + 4 : 0;
-  const laneReady = plot.top >= fullLane;
 
   const boxes: Box[] = [];
   const taken: LeaderPoint[][] = [];
   const labels: PlacedLabel[] = [];
 
-  if (laneReady) {
-    for (const group of packed) {
-      labels.push(...placeColumn(group, plot, frame, circles, boxes, taken));
-    }
+  for (const group of packed) {
+    labels.push(...placeColumn(group, plot, frame, circles, boxes, taken));
   }
 
   const claimed = new Set([...labels.map((label) => label.id), ...packed.flat().map((spot) => spot.id)]);
@@ -103,7 +108,7 @@ function arrangeLabels(
     labels.push(placeLoose(spot, plot, frame, circles, boxes, taken));
   }
 
-  const topLane = laneReady ? laneUsed(labels, plot, fullLane) : fullLane;
+  const topLane = laneUsed(labels, plot, 0);
   return { labels, topLane };
 }
 
@@ -124,15 +129,62 @@ function placeColumn(
   taken: LeaderPoint[][],
 ): PlacedLabel[] {
   const sorted = [...group].sort((a, b) => a.cx - b.cx || a.cy - b.cy || a.id.localeCompare(b.id));
-  const width = Math.max(...sorted.map((spot) => spot.width));
+  let labels = layoutColumn(sorted, plot, frame, circles, boxes, taken);
+  if (labels.length > 0 && labels.length < sorted.length) {
+    const keptIds = new Set(labels.map((label) => label.id));
+    const kept = sorted.filter((spot) => keptIds.has(spot.id));
+    const again = layoutColumn(kept, plot, frame, circles, boxes, taken);
+    labels = packColumn(again.length > 0 ? again : labels, plot);
+  }
+  for (const label of labels) {
+    const spot = sorted.find((item) => item.id === label.id);
+    boxes.push({ x: label.x, y: label.y, w: spot?.width ?? 0, h: LABEL_HEIGHT });
+    taken.push(label.leader);
+  }
+  return labels;
+}
+
+/** Kolonne tett over plottet. Bare etiketter med en kort strek opp blir med. */
+function layoutColumn(
+  sorted: LabelSpot[],
+  plot: PlotBox,
+  frame: PlotBox,
+  circles: readonly CircleMark[],
+  boxes: Box[],
+  taken: LeaderPoint[][],
+): PlacedLabel[] {
   const height = sorted.length * ROW;
+  const y0 = plot.top - height - 4;
+  const x = columnX(sorted, frame, circles, boxes, y0);
+  const slots = sorted.map((spot, index) => ({
+    spot,
+    y: y0 + index * ROW,
+    mid: y0 + index * ROW + LABEL_HEIGHT / 2,
+  }));
+  const local = [...taken];
+  const sky = skyColumn(slots, x, circles, local, frame);
+  const chosen = sky ?? greedyColumn(slots, x, circles, local, frame);
+  return slots.flatMap((slot) => {
+    const leader = chosen.get(slot.spot.id);
+    if (!leader) return [];
+    return [{ id: slot.spot.id, x, y: slot.y, label: slot.spot.label, leader }];
+  });
+}
+
+function columnX(
+  sorted: LabelSpot[],
+  frame: PlotBox,
+  circles: readonly CircleMark[],
+  boxes: Box[],
+  y0: number,
+): number {
+  const width = Math.max(...sorted.map((spot) => spot.width));
   const clusterRight = Math.max(...sorted.map((spot) => spot.cx + spot.radius));
   const rightEdge = Math.max(
     clusterRight,
     ...circles.filter((circle) => circle.cx <= clusterRight + 36).map((circle) => circle.cx + circle.radius),
   );
   let x = clamp(rightEdge + RUN, frame.left, frame.right - width);
-  const y0 = Math.max(frame.top, plot.top - height - 4);
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const blocked = sorted.some((spot, index) => hitsCircles(x, y0 + index * ROW, spot.width, circles, spot.id));
     const stacked = sorted.some((_, index) => hitsBoxes(x, y0 + index * ROW, width, boxes));
@@ -141,33 +193,21 @@ function placeColumn(
     if (next >= x) break;
     x = next;
   }
+  return x;
+}
 
-  const slots = sorted.map((spot, index) => ({
-    spot,
-    y: y0 + index * ROW,
-    mid: y0 + index * ROW + LABEL_HEIGHT / 2,
-  }));
-  const sky = skyColumn(slots, x, circles, taken, frame);
-  const chosen = sky ?? greedyColumn(slots, x, circles, taken, frame);
-  if (!sky) {
-    for (const slot of slots) {
-      if (chosen.has(slot.spot.id)) continue;
-      const leader = leaderFor(slot, x, circles, taken, frame);
-      if (!leader) continue;
-      chosen.set(slot.spot.id, leader);
-      taken.push(leader);
+/** Lukker hull etter etiketter som ikke fikk strek, uten å lete på nytt. */
+function packColumn(labels: PlacedLabel[], plot: PlotBox): PlacedLabel[] {
+  const ordered = [...labels].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
+  const y0 = plot.top - ordered.length * ROW - 4;
+  return ordered.map((label, index) => {
+    const y = y0 + index * ROW;
+    const oldMid = label.y + LABEL_HEIGHT / 2;
+    const mid = y + LABEL_HEIGHT / 2;
+    for (const point of label.leader) {
+      if (Math.abs(point.y - oldMid) < 0.5) point.y = mid;
     }
-  }
-  return slots.flatMap((slot) => {
-    let leader = chosen.get(slot.spot.id);
-    if (!leader) {
-      const fallback = columnFallback(slot, x, circles, taken, frame);
-      if (!fallback) return [];
-      leader = fallback;
-      taken.push(leader);
-    }
-    boxes.push({ x, y: slot.y, w: slot.spot.width, h: LABEL_HEIGHT });
-    return [{ id: slot.spot.id, x, y: slot.y, label: slot.spot.label, leader }];
+    return { ...label, y };
   });
 }
 
@@ -188,6 +228,7 @@ function greedyColumn(
     (a, b) => b.spot.radius - a.spot.radius || a.spot.cx - b.spot.cx || a.y - b.y,
   );
   for (const slot of order) {
+    if (!spendAttempt()) break;
     const lane = laneChoices(slot, frame.left, labelX, circles, [...taken, ...local], frame)[0];
     if (!lane) continue;
     chosen.set(slot.spot.id, lane.leader);
@@ -195,103 +236,6 @@ function greedyColumn(
   }
   for (const path of local) taken.push(path);
   return chosen;
-}
-
-/** Strek opp i kolonnen når ingen fri bane finnes. Den følger samme form som de andre. */
-function columnFallback(
-  slot: ColumnSlot,
-  labelX: number,
-  circles: readonly CircleMark[],
-  taken: LeaderPoint[][],
-  frame: PlotBox,
-): LeaderPoint[] | null {
-  const spot = slot.spot;
-  const minUp = Math.min(spot.cx, labelX - 4);
-  const maxUp = Math.max(spot.cx, labelX - 4);
-  const accept = (leader: LeaderPoint[]) => (pathFits(leader, spot, circles, taken) ? leader : null);
-  for (let upX = maxUp; upX >= minUp; upX -= 8) {
-    const risen = accept(riseLeader(spot, upX, labelX, slot.mid));
-    if (risen) return risen;
-  }
-  const around = aroundLeader(slot, labelX, circles, taken, frame);
-  if (around) return around;
-  const risen = riseLeader(spot, clamp(maxUp, frame.left + 2, labelX - 4), labelX, slot.mid);
-  return pathFits(risen, spot, circles, taken) ? risen : null;
-}
-
-/** Geometrisk sjekk, brukt når rasteret er for grovt for den siste streken. */
-function pathFits(
-  points: LeaderPoint[],
-  spot: LabelSpot,
-  circles: readonly CircleMark[],
-  taken: LeaderPoint[][],
-): boolean {
-  if (points.length < 2 || !missesSelf(points, spot) || pathsCross(points, taken)) return false;
-  for (let index = 1; index < points.length; index += 1) {
-    const from = points[index - 1];
-    const to = points[index];
-    if (!from || !to) continue;
-    for (const circle of circles) {
-      if (circle.id === spot.id) continue;
-      if (segmentDistance(circle.cx, circle.cy, from.x, from.y, to.x, to.y) < circle.radius - 0.2) return false;
-    }
-  }
-  return true;
-}
-
-/** Går under og utenfor klyngen når sirklene ligger oppå hverandre. */
-function aroundLeader(
-  slot: ColumnSlot,
-  labelX: number,
-  circles: readonly CircleMark[],
-  taken: LeaderPoint[][],
-  frame: PlotBox,
-): LeaderPoint[] | null {
-  const spot = slot.spot;
-  let low = spot.cy + spot.radius + 8;
-  let side = spot.cx - spot.radius - 8;
-  let high = slot.mid - 8;
-  for (const circle of circles) {
-    if (circle.id === spot.id) continue;
-    low = Math.max(low, circle.cy + circle.radius + 6);
-    side = Math.min(side, circle.cx - circle.radius - 6);
-  }
-  for (const path of taken) {
-    for (const point of path) {
-      low = Math.max(low, point.y + 6);
-      side = Math.min(side, point.x - 6);
-      high = Math.min(high, point.y - 6);
-    }
-  }
-  low = clamp(low, frame.top + 8, frame.bottom - 4);
-  side = clamp(side, frame.left + 2, labelX - 8);
-  high = clamp(high, frame.top + 2, slot.mid - 4);
-  const straight = dedupePoints([
-    pointOnCircle(spot, spot.cx, low),
-    { x: spot.cx, y: low },
-    { x: side, y: low },
-    { x: side, y: high },
-    { x: labelX, y: high },
-    { x: labelX, y: slot.mid },
-    { x: labelX + 1, y: slot.mid },
-  ]);
-  if (pathFits(straight, spot, circles, taken)) return straight;
-  const exits = [low, spot.cy + spot.radius + 4, spot.cy, spot.cy - spot.radius - 4];
-  for (let exitY = spot.cy - spot.radius; exitY <= low; exitY += 8) exits.push(exitY);
-  for (const exitY of exits) {
-    const y = clamp(exitY, frame.top + 2, low);
-    const rim = pointOnCircle(spot, side, y);
-    const leader = dedupePoints([
-      rim,
-      { x: side, y: rim.y },
-      { x: side, y: high },
-      { x: labelX, y: high },
-      { x: labelX, y: slot.mid },
-      { x: labelX + 1, y: slot.mid },
-    ]);
-    if (pathFits(leader, spot, circles, taken)) return leader;
-  }
-  return null;
 }
 
 function pointOnCircle(spot: CircleMark, x: number, y: number): LeaderPoint {
@@ -314,23 +258,24 @@ function skyColumn(
 ): Map<string, LeaderPoint[]> | null {
   const chosen = new Map<string, LeaderPoint[]>();
   const local: LeaderPoint[][] = [];
-  let attempts = 0;
   const search = (index: number, previousLane: number): boolean => {
     if (index >= slots.length) return true;
-    if (attempts > 300) return false;
     const slot = slots[index];
-    if (!slot) return false;
+    if (!slot || !spendAttempt()) return false;
     for (const lane of laneChoices(slot, previousLane, labelX, circles, [...taken, ...local], frame)) {
-      attempts += 1;
+      if (!spendAttempt()) return false;
       chosen.set(slot.spot.id, lane.leader);
       local.push(lane.leader);
       if (search(index + 1, lane.x)) return true;
+      if (attemptsLeft <= 0) return false;
       local.pop();
       chosen.delete(slot.spot.id);
     }
     return false;
   };
-  if (!search(0, frame.left)) return null;
+  const solved = search(0, frame.left);
+  if (!solved && attemptsLeft > 0) return null;
+  if (chosen.size === 0) return null;
   for (const path of local) taken.push(path);
   return chosen;
 }
@@ -359,44 +304,10 @@ function laneChoices(
         !rasterHits({ x: upX, y: outerY }, { x: upX, y: slot.mid }, spot.id) &&
         !rasterHits({ x: upX, y: slot.mid }, { x: labelX, y: slot.mid }, spot.id);
       const risen = riseClear ? riseLeader(spot, upX, labelX, slot.mid) : null;
-      const leader =
-        risen && pathOk(risen, spot, circles, paths, 0.2)
-          ? risen
-          : shelfLeader(spot, upX, labelX, slot.mid, circles, paths);
-      if (leader) found.push({ x: upX, leader });
+      if (risen && pathOk(risen, spot, circles, paths, 0.2)) found.push({ x: upX, leader: risen });
     }
   }
   return found;
-}
-
-function shelfLeader(
-  spot: LabelSpot,
-  upX: number,
-  labelX: number,
-  labelMid: number,
-  circles: readonly CircleMark[],
-  paths: LeaderPoint[][],
-): LeaderPoint[] | null {
-  const floor = spot.cy + spot.radius + 2;
-  for (let shelf = floor; shelf <= floor + 36; shelf += 2) {
-    if (
-      rasterHits({ x: spot.cx, y: shelf }, { x: upX, y: shelf }, spot.id) ||
-      rasterHits({ x: upX, y: shelf }, { x: upX, y: labelMid }, spot.id) ||
-      rasterHits({ x: upX, y: labelMid }, { x: labelX, y: labelMid }, spot.id)
-    ) {
-      continue;
-    }
-    const rim = pointOnCircle(spot, spot.cx, shelf + 20);
-    const leader = dedupePoints([
-      rim,
-      { x: spot.cx, y: shelf },
-      { x: upX, y: shelf },
-      { x: upX, y: labelMid },
-      { x: labelX, y: labelMid },
-    ]);
-    if (pathOk(leader, spot, circles, paths, 0.2)) return leader;
-  }
-  return null;
 }
 
 function riseLeader(spot: LabelSpot, upX: number, labelX: number, labelMid: number): LeaderPoint[] {
@@ -405,204 +316,7 @@ function riseLeader(spot: LabelSpot, upX: number, labelX: number, labelMid: numb
   return dedupePoints([rim, { x: upX, y: rim.y }, { x: upX, y: labelMid }, { x: labelX, y: labelMid }]);
 }
 
-/** Rett strek fra sirkelkanten til venstre kant av etiketten. */
-function directLeader(spot: LabelSpot, labelX: number, labelMid: number): LeaderPoint[] {
-  return [pointOnCircle(spot, labelX, labelMid), { x: labelX, y: labelMid }];
-}
-
 type ColumnSlot = { spot: LabelSpot; y: number; mid: number };
-
-function leaderFor(
-  slot: ColumnSlot,
-  labelX: number,
-  circles: readonly CircleMark[],
-  paths: LeaderPoint[][],
-  frame: PlotBox,
-): LeaderPoint[] | null {
-  const direct = directLeader(slot.spot, labelX, slot.mid);
-  if (pathOk(direct, slot.spot, circles, paths, 0.4)) return direct;
-  return gridLeader(slot.spot, labelX, slot.mid, circles, paths, frame);
-}
-
-/** Finner en strek gjennom ledig plass når den rette linjen treffer en annen sirkel. */
-function gridLeader(
-  spot: LabelSpot,
-  labelX: number,
-  labelMid: number,
-  circles: readonly CircleMark[],
-  taken: LeaderPoint[][],
-  frame: PlotBox,
-): LeaderPoint[] | null {
-  const span = Math.max(labelX - frame.left, frame.bottom - frame.top, 1);
-  // Ett piksel per rute gjør søket til titalls sekunder på et bredt skrivebord.
-  const step = Math.max(4, Math.ceil(span / 72));
-  const minX = frame.left;
-  const minY = frame.top;
-  const cols = Math.max(1, Math.floor((labelX - minX) / step));
-  const rows = Math.max(1, Math.floor((frame.bottom - minY) / step) + 1);
-  const at = (col: number, row: number) => ({ x: minX + col * step, y: minY + row * step });
-  const index = (col: number, row: number) => row * cols + col;
-  const blocked = new Uint8Array(cols * rows);
-  const mark = (x: number, y: number) => {
-    const col = Math.round((x - minX) / step);
-    const row = Math.round((y - minY) / step);
-    if (col < 0 || row < 0 || col >= cols || row >= rows) return;
-    blocked[index(col, row)] = 1;
-  };
-  for (const circle of circles) {
-    if (circle.id === spot.id) continue;
-    const pad = Math.max(0, circle.radius - 0.05);
-    for (let y = circle.cy - pad; y <= circle.cy + pad; y += step) {
-      for (let x = circle.cx - pad; x <= circle.cx + pad; x += step) {
-        if ((x - circle.cx) ** 2 + (y - circle.cy) ** 2 <= pad * pad) mark(x, y);
-      }
-    }
-  }
-  for (const path of taken) {
-    for (let i = 1; i < path.length; i += 1) {
-      const from = path[i - 1];
-      const to = path[i];
-      if (!from || !to) continue;
-      const length = Math.hypot(to.x - from.x, to.y - from.y);
-      const pieces = Math.max(1, Math.ceil(length / (step / 2)));
-      for (let piece = 0; piece <= pieces; piece += 1) {
-        const t = piece / pieces;
-        const x = from.x + (to.x - from.x) * t;
-        const y = from.y + (to.y - from.y) * t;
-        mark(x, y);
-      }
-    }
-  }
-  for (let y = spot.cy - spot.radius + step; y <= spot.cy + spot.radius - step; y += step) {
-    for (let x = spot.cx - spot.radius + step; x <= spot.cx + spot.radius - step; x += step) {
-      if ((x - spot.cx) ** 2 + (y - spot.cy) ** 2 < (spot.radius - 1) ** 2) mark(x, y);
-    }
-  }
-
-  const goalC = cols - 1;
-  const goalR = clamp(Math.round((labelMid - minY) / step), 0, rows - 1);
-  const starts: number[] = [];
-  for (let turn = 0; turn < 16; turn += 1) {
-    const angle = (turn / 16) * Math.PI * 2;
-    const px = spot.cx + Math.cos(angle) * (spot.radius + step);
-    const py = spot.cy + Math.sin(angle) * (spot.radius + step);
-    const rim = pointOnCircle(spot, px, py);
-    const buried = circles.some(
-      (circle) => circle.id !== spot.id && Math.hypot(rim.x - circle.cx, rim.y - circle.cy) < circle.radius - 0.15,
-    );
-    if (buried) continue;
-    const col = Math.round((px - minX) / step);
-    const row = Math.round((py - minY) / step);
-    if (col < 0 || row < 0 || col >= cols || row >= rows) continue;
-    const id = index(col, row);
-    if (blocked[id]) continue;
-    starts.push(id);
-  }
-  if (starts.length === 0) return null;
-  let goal = index(goalC, goalR);
-  if (blocked[goal]) {
-    let found = -1;
-    for (let delta = 1; delta < 8 && found < 0; delta += 1) {
-      for (const row of [goalR - delta, goalR + delta]) {
-        if (row < 0 || row >= rows || blocked[index(goalC, row)]) continue;
-        found = index(goalC, row);
-        break;
-      }
-    }
-    if (found < 0) return null;
-    goal = found;
-  }
-
-  const dist = new Float64Array(cols * rows).fill(Number.POSITIVE_INFINITY);
-  const prev = new Int32Array(cols * rows).fill(-1);
-  const heap: { id: number; cost: number }[] = [];
-  const push = (id: number, cost: number) => {
-    heap.push({ id, cost });
-    let i = heap.length - 1;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      const parentItem = heap[parent];
-      const item = heap[i];
-      if (!parentItem || !item || parentItem.cost <= item.cost) break;
-      heap[parent] = item;
-      heap[i] = parentItem;
-      i = parent;
-    }
-  };
-  const pop = () => {
-    const top = heap[0];
-    const last = heap.pop();
-    if (!top || !last || heap.length === 0) return top;
-    heap[0] = last;
-    let i = 0;
-    for (;;) {
-      const left = i * 2 + 1;
-      const right = left + 1;
-      let best = i;
-      if (left < heap.length && (heap[left]?.cost ?? 0) < (heap[best]?.cost ?? 0)) best = left;
-      if (right < heap.length && (heap[right]?.cost ?? 0) < (heap[best]?.cost ?? 0)) best = right;
-      if (best === i) break;
-      const swap = heap[best];
-      const current = heap[i];
-      if (!swap || !current) break;
-      heap[best] = current;
-      heap[i] = swap;
-      i = best;
-    }
-    return top;
-  };
-
-  for (const start of starts) {
-    dist[start] = 0;
-    push(start, 0);
-  }
-  const dirs = [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ] as const;
-  let guard = cols * rows * 8;
-  while (heap.length > 0 && guard > 0) {
-    const nextItem = pop();
-    if (!nextItem || nextItem.cost !== dist[nextItem.id]) continue;
-    guard -= 1;
-    const current = nextItem.id;
-    if (current === goal) break;
-    const col = current % cols;
-    const row = Math.floor(current / cols);
-    const base = nextItem.cost;
-    for (const [dc, dr] of dirs) {
-      const nextC = col + dc;
-      const nextR = row + dr;
-      if (nextC < 0 || nextR < 0 || nextC >= cols || nextR >= rows) continue;
-      const next = index(nextC, nextR);
-      if (blocked[next]) continue;
-      if (!stepClears(at(col, row), at(nextC, nextR), spot, circles)) continue;
-      const nextX = minX + nextC * step;
-      const nextY = minY + nextR * step;
-      const yGap = Math.abs(nextY - labelMid);
-      const rightOfStart = Math.max(0, nextX - spot.cx - spot.radius);
-      const cost = base + 1 + yGap * 0.2 + (yGap < 6 ? 0 : rightOfStart * 0.8);
-      if (cost >= (dist[next] ?? Number.POSITIVE_INFINITY)) continue;
-      dist[next] = cost;
-      prev[next] = current;
-      push(next, cost);
-    }
-  }
-  if ((dist[goal] ?? Number.POSITIVE_INFINITY) === Number.POSITIVE_INFINITY) return null;
-  const cells: LeaderPoint[] = [];
-  for (let cursor = goal; cursor >= 0; cursor = prev[cursor] ?? -1) {
-    cells.push(at(cursor % cols, Math.floor(cursor / cols)));
-    if (prev[cursor] === -1) break;
-  }
-  cells.reverse();
-  const first = cells[0];
-  if (!first) return null;
-  const start = pointOnCircle(spot, first.x, first.y);
-  const leader = dedupePoints([start, ...cells, { x: labelX, y: labelMid }]);
-  return pathOk(leader, spot, circles, taken, -0.2) ? leader : null;
-}
 
 function pathOk(
   points: LeaderPoint[],
@@ -723,14 +437,6 @@ function pointsOk(points: LeaderPoint[], selfId: string, circles: readonly Circl
   return true;
 }
 
-interface CircleGrid {
-  cell: number;
-  maxRadius: number;
-  buckets: Map<number, CircleMark[]>;
-}
-
-/** Bygges én gang per plassering. Søket spør bare bøtter nær streken, ikke alle sirklene. */
-let circleGrid: CircleGrid | null = null;
 
 interface Occupancy {
   minX: number;
@@ -868,71 +574,6 @@ function rasterHits(from: LeaderPoint, to: LeaderPoint, selfId: string): boolean
     if (cellBlocks(grid, y * cols + x, selfId)) return true;
   }
   return false;
-}
-
-function buildCircleGrid(circles: readonly CircleMark[]): CircleGrid {
-  const cell = 32;
-  const buckets = new Map<number, CircleMark[]>();
-  let maxRadius = 0;
-  for (const circle of circles) {
-    if (circle.radius > maxRadius) maxRadius = circle.radius;
-    const key = bucketKey(circle.cx, circle.cy, cell);
-    const list = buckets.get(key);
-    if (list) list.push(circle);
-    else buckets.set(key, [circle]);
-  }
-  return { cell, maxRadius, buckets };
-}
-
-function bucketKey(x: number, y: number, cell: number): number {
-  return (Math.floor(x / cell) + 10000) * 20001 + (Math.floor(y / cell) + 10000);
-}
-
-function hitsNearby(
-  grid: CircleGrid,
-  minX: number,
-  minY: number,
-  maxX: number,
-  maxY: number,
-  selfId: string,
-  hit: (circle: CircleMark) => boolean,
-): boolean {
-  const { cell } = grid;
-  const col0 = Math.floor(minX / cell) - 1;
-  const col1 = Math.floor(maxX / cell) + 1;
-  const row0 = Math.floor(minY / cell) - 1;
-  const row1 = Math.floor(maxY / cell) + 1;
-  for (let row = row0; row <= row1; row += 1) {
-    for (let col = col0; col <= col1; col += 1) {
-      const list = grid.buckets.get((col + 10000) * 20001 + (row + 10000));
-      if (!list) continue;
-      for (const circle of list) {
-        if (circle.id === selfId) continue;
-        if (hit(circle)) return true;
-      }
-    }
-  }
-  return false;
-}
-
-function stepClears(from: LeaderPoint, to: LeaderPoint, spot: LabelSpot, circles: readonly CircleMark[]): boolean {
-  if (segmentDistance(spot.cx, spot.cy, from.x, from.y, to.x, to.y) < spot.radius - 0.35) return false;
-  const midX = (from.x + to.x) / 2;
-  const midY = (from.y + to.y) / 2;
-  const near = (circle: CircleMark) => {
-    if (Math.hypot(midX - circle.cx, midY - circle.cy) > circle.radius + 4) return false;
-    return segmentDistance(circle.cx, circle.cy, from.x, from.y, to.x, to.y) < circle.radius - 0.05;
-  };
-  const grid = circleGrid;
-  if (!grid) {
-    for (const circle of circles) {
-      if (circle.id === spot.id) continue;
-      if (near(circle)) return false;
-    }
-    return true;
-  }
-  const reach = grid.maxRadius + 4;
-  return !hitsNearby(grid, midX - reach, midY - reach, midX + reach, midY + reach, spot.id, near);
 }
 
 function segmentClear(
