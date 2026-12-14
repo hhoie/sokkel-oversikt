@@ -510,12 +510,12 @@ export function WellMap({
             </div>
           </dl>
           {selected.tracks.length > 0 && (
-            <>
-              <h3 className="mt-3 text-xs font-medium tracking-wide text-muted uppercase">
+            <div className="mt-3 shrink-0">
+              <h3 className="text-xs font-medium tracking-wide text-muted uppercase">
                 Brønnbaner
                 <TermInfo term="Brønnbane" label="brønnbane" />
               </h3>
-              <ul className="mt-1 space-y-1.5">
+              <ul className="mt-1 space-y-1.5 overflow-visible">
                 {selected.tracks.map((track) => {
                   const linkedName = track.discovery
                     ? track.discoveryName
@@ -570,7 +570,7 @@ export function WellMap({
                   );
                 })}
               </ul>
-            </>
+            </div>
           )}
         </article>
         )
