@@ -509,65 +509,69 @@ export function WellMap({
               <dd className="font-medium">{areaLabel(selected.area)}</dd>
             </div>
           </dl>
-          <h3 className="mt-3 text-xs font-medium tracking-wide text-muted uppercase">
-            Brønnbaner
-            <TermInfo term="Brønnbane" label="brønnbane" />
-          </h3>
-          <ul className="mt-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto">
-            {selected.tracks.map((track) => {
-              const linkedName = track.discovery
-                ? track.discoveryName
-                : knownName(track.discoveryName)
-                  ? track.discoveryName
-                  : selected.discoveryName;
-              const trackPl = extraTrackLicence(track, selected.representative);
-              return (
-                <li
-                  key={track.id}
-                  className={
-                    track.discovery
-                      ? "rounded-lg bg-paper px-2 py-1.5 ring-1 ring-fjord/40"
-                      : "rounded-lg px-2 py-1.5"
-                  }
-                >
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <a
-                      className="font-medium text-fjord underline-offset-2 hover:underline"
-                      href={track.url}
-                      target="_blank"
-                      rel="noreferrer"
+          {selected.tracks.length > 0 && (
+            <>
+              <h3 className="mt-3 text-xs font-medium tracking-wide text-muted uppercase">
+                Brønnbaner
+                <TermInfo term="Brønnbane" label="brønnbane" />
+              </h3>
+              <ul className="mt-1 space-y-1.5">
+                {selected.tracks.map((track) => {
+                  const linkedName = track.discovery
+                    ? track.discoveryName
+                    : knownName(track.discoveryName)
+                      ? track.discoveryName
+                      : selected.discoveryName;
+                  const trackPl = extraTrackLicence(track, selected.representative);
+                  return (
+                    <li
+                      key={track.id}
+                      className={
+                        track.discovery
+                          ? "rounded-lg bg-paper px-2 py-1.5 ring-1 ring-fjord/40"
+                          : "rounded-lg px-2 py-1.5"
+                      }
                     >
-                      {track.name}
-                    </a>
-                    <span className="shrink-0 tabular-nums text-muted">{track.year}</span>
-                  </div>
-                  <div className="text-xs text-muted">
-                    {trackLabel(track.track)}
-                    {trackPl && (
-                      <>
-                        {" · "}
+                      <div className="flex items-baseline justify-between gap-2 text-sm">
                         <a
-                          className="text-fjord underline-offset-2 hover:underline"
-                          href={trackPl.href}
+                          className="font-medium text-fjord underline-offset-2 hover:underline"
+                          href={track.url}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {trackPl.label}
+                          {track.name}
                         </a>
-                      </>
-                    )}
-                    {" · "}
-                    <TrackResult
-                      content={track.content}
-                      discoveryName={linkedName}
-                      discovery={track.discovery}
-                      wellLabel={wellLabel}
-                    />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                        <span className="shrink-0 tabular-nums text-muted">{track.year}</span>
+                      </div>
+                      <div className="text-xs text-muted">
+                        {trackLabel(track.track)}
+                        {trackPl && (
+                          <>
+                            {" · "}
+                            <a
+                              className="text-fjord underline-offset-2 hover:underline"
+                              href={trackPl.href}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {trackPl.label}
+                            </a>
+                          </>
+                        )}
+                        {" · "}
+                        <TrackResult
+                          content={track.content}
+                          discoveryName={linkedName}
+                          discovery={track.discovery}
+                          wellLabel={wellLabel}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
         </article>
         )
       }
