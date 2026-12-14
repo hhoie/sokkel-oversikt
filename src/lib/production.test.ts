@@ -16,6 +16,7 @@ import {
   earlyProductionYear,
   reserveBars,
   stackedYears,
+  throughMonthText,
   type RawProfile,
 } from "./production.ts";
 
@@ -70,6 +71,35 @@ test("feltnavn og havområde får vanlig skrivemåte", () => {
   assert.equal(normalizeArea("North sea"), "NORTH SEA");
   assert.equal(normalizeArea("Norwegian sea"), "NORWEGIAN SEA");
   assert.equal(normalizeArea("Barents sea"), "BARENTS SEA");
+});
+
+test("siste måned med produksjon blir t.o.m. september 2026", () => {
+  assert.equal(throughMonthText(2026, 9), "t.o.m. september 2026");
+  assert.equal(throughMonthText(2026, 2), "t.o.m. februar 2026");
+  assert.equal(throughMonthText(null, 9), null);
+  assert.equal(throughMonthText(2026, null), null);
+  assert.equal(throughMonthText(2026, 0), null);
+  const built = buildProduction({
+    nowYear: 2026,
+    profiles: [
+      year(1, "EKOFISK", 2025, 12),
+      month(1, "EKOFISK", 2026, 9, 4),
+    ],
+    fields: [
+      {
+        id: 1,
+        name: "EKOFISK",
+        status: "Producing",
+        area: "North sea",
+        operator: "ConocoPhillips Skandinavia AS",
+      },
+    ],
+    statuses: [{ fieldId: 1, status: "Producing", from: "1971-06-15", to: null }],
+    reserves: [{ fieldId: 1, recoverableOe: 708, remainingOe: 21, asOf: "2025-12-31" }],
+  });
+  assert.equal(built.ytdYear, 2026);
+  assert.equal(built.throughMonth, 9);
+  assert.equal(throughMonthText(built.ytdYear, built.throughMonth), "t.o.m. september 2026");
 });
 
 test("ufullstendig år blir hittil i år, og nullår droppes", () => {

@@ -31,7 +31,7 @@ import {
   fieldCurve,
   fieldsInSelection,
   lifetimeRows,
-  monthName,
+  throughMonthText,
   shiftIsoDate,
   shutdownGapLabel,
   productUnit,
@@ -146,10 +146,8 @@ export function ProductionPanel({
   const fieldCount = fieldsInSelection(file.fields, area, product, years[0], years[1]);
   const selected = lives.some((row) => row.id === selectedId) ? selectedId : null;
   const selectedField = file.fields.find((field) => field.id === selected) ?? null;
-  const ytdLabel =
-    file.ytdYear != null && file.throughMonth != null
-      ? `${unit}, t.o.m. ${monthName(file.throughMonth)}`
-      : "ikke rapportert";
+  const through = throughMonthText(file.ytdYear, file.throughMonth);
+  const ytdLabel = through ? `${unit}, ${through}` : "ikke rapportert";
 
   return (
     <>
@@ -201,7 +199,7 @@ export function ProductionPanel({
           <Kpi
             label="Samlet produsert"
             value={formatVolume(kpis.total)}
-            hint={`${unit}, inkludert hittil i år`}
+            hint={through ? `${unit}, ${through}` : unit}
           />
           <Kpi
             label={`Produksjon ${file.lastCompleteYear}`}
@@ -310,7 +308,7 @@ export function ProductionPanel({
           <h2 className="text-base font-semibold text-ink">Andel av produksjonen hittil</h2>
           <p className="mb-3 text-sm text-muted">
             Samlet {product === "oe" ? "oljeekvivalenter" : product === "oil" ? "olje" : "gass"} til
-            nå, inkludert hittil i år, i {unit}
+            nå{through ? `, ${through}` : ""}, i {unit}
           </p>
           <div className="h-96">
             {shares.length === 0 ? (

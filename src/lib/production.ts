@@ -68,6 +68,14 @@ export function monthName(month: number): string {
   return MONTH_NAMES[month - 1] ?? "";
 }
 
+/** «t.o.m. september 2026» fra siste måned med produksjon. */
+export function throughMonthText(year: number | null, month: number | null): string | null {
+  if (year == null || month == null) return null;
+  const name = monthName(month);
+  if (!name) return null;
+  return `t.o.m. ${name} ${year}`;
+}
+
 export function productUnit(product: Product): string {
   return PRODUCTS.find((item) => item.id === product)?.unit ?? "mill Sm³ o.e.";
 }

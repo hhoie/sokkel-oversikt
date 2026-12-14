@@ -1,5 +1,5 @@
 import { formatNumber, formatPercent, formatShortDate, formatWholePercent } from "../lib/format";
-import { monthName } from "../lib/production";
+import { throughMonthText } from "../lib/production";
 import { explorationCounts, type Well } from "../lib/wells";
 
 export type MethodAnchor = "tall-bronner" | "tall-funn" | "tall-produksjon";
@@ -49,6 +49,7 @@ export function MethodNotes({
   developedCount: number | null;
   sizes: { kind: "felt" | "funn" }[] | null;
 }) {
+  const through = throughMonthText(production?.ytdYear ?? null, production?.throughMonth ?? null);
   return (
     <div className="space-y-6">
       <section id="tall-bronner" className="scroll-mt-6">
@@ -111,9 +112,9 @@ export function MethodNotes({
           <li>
             Grafene stopper ved siste hele år
             {production ? ` (${production.lastCompleteYear})` : ""}.
-            {production?.ytdYear != null && production.throughMonth != null
-              ? ` ${production.ytdYear} er bare med som hittil i år, til og med ${monthName(production.throughMonth)}.`
-              : " Det ufullstendige året vises for seg som hittil i år."}
+            {through
+              ? ` Det ufullstendige året er med ${through}.`
+              : " Det ufullstendige året vises for seg når månedstall finnes."}
           </li>
           <li>
             Produksjonsstart er datoen feltet først fikk statusen «i produksjon». Mangler den
