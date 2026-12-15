@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-12T18:00:31.500Z",
+  "fetchedAt": "2026-12-15T22:56:51.204Z",
   "source": "sodir-api",
   "count": 2154,
   "wells": [
@@ -40222,8 +40222,8 @@
       "discoveryId": null,
       "area": "NORWEGIAN SEA",
       "reentry": false,
-      "lng": 7.4514,
-      "lat": 65.88883,
+      "lng": 7.45141,
+      "lat": 65.88882,
       "url": "https://factpages.sodir.no/wellbore/pageview/exploration/all/10220"
     },
     {
